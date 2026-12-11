@@ -31,7 +31,9 @@ import dev.kholid.deviceinfo.ui.hardware.SensorsRoute
 import dev.kholid.deviceinfo.ui.hardware.StorageRoute
 import dev.kholid.deviceinfo.ui.hardware.ThermalRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
+import dev.kholid.deviceinfo.ui.tools.NetworkMapperRoute
 import dev.kholid.deviceinfo.ui.tools.NetworkUsageRoute
+import dev.kholid.deviceinfo.ui.tools.NetworkUtilitiesRoute
 import dev.kholid.deviceinfo.ui.tools.PermissionsExplorerRoute
 import dev.kholid.deviceinfo.ui.tools.ScreenTimeRoute
 import dev.kholid.deviceinfo.ui.tools.TaskManagerRoute
@@ -174,6 +176,18 @@ fun MainScreen(
                     onBack = { navController.popBackStack() },
                 )
             }
+            composable(ToolEntry.NETWORK_MAPPER.route) {
+                NetworkMapperRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ToolEntry.NETWORK_UTILITIES.route) {
+                NetworkUtilitiesRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(ToolEntry.PERMISSIONS_EXPLORER.route) {
                 PermissionsExplorerRoute(
                     repository = repository,
@@ -198,7 +212,9 @@ fun MainScreen(
                         it != ToolEntry.SCREEN_TIME &&
                         it != ToolEntry.NETWORK_USAGE &&
                         it != ToolEntry.TASK_MANAGER &&
-                        it != ToolEntry.WAKELOCKS
+                        it != ToolEntry.WAKELOCKS &&
+                        it != ToolEntry.NETWORK_MAPPER &&
+                        it != ToolEntry.NETWORK_UTILITIES
                 }
                 .forEach { entry ->
                     composable(entry.route) {

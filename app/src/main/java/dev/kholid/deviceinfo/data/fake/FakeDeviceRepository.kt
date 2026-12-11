@@ -19,9 +19,13 @@ import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.DisplayModeInfo
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.GrantedPermission
+import dev.kholid.deviceinfo.domain.model.LanDevice
+import dev.kholid.deviceinfo.domain.model.LanScanResult
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.NetworkProbeRequest
+import dev.kholid.deviceinfo.domain.model.NetworkProbeResult
 import dev.kholid.deviceinfo.domain.model.PermissionCategory
 import dev.kholid.deviceinfo.domain.model.PrivilegeMode
 import dev.kholid.deviceinfo.domain.model.PrivilegeStatus
@@ -70,6 +74,8 @@ class FakeDeviceRepository(
     private val privilegeState: PrivilegeStatus = PrivilegeStatus(PrivilegeMode.NONE, false, false),
     private val taskManagerSnapshot: TaskManagerSnapshot = sampleTaskManager(),
     private val wakelocksSnapshot: WakelocksSnapshot = sampleWakelocks(),
+    private val lanScanResult: LanScanResult = sampleLanScan(),
+    private val probeResult: NetworkProbeResult = NetworkProbeResult(true, "64 bytes from 1.1.1.1: time=12 ms", 12L),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -123,6 +129,10 @@ class FakeDeviceRepository(
     override fun processes(): Flow<TaskManagerSnapshot> = flowOf(taskManagerSnapshot)
 
     override fun wakelocks(): Flow<WakelocksSnapshot> = flowOf(wakelocksSnapshot)
+
+    override fun scanLan(): Flow<LanScanResult> = flowOf(lanScanResult)
+
+    override suspend fun networkProbe(request: NetworkProbeRequest): NetworkProbeResult = probeResult
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -432,6 +442,14 @@ class FakeDeviceRepository(
             ),
             alarms = Metric.available(
                 listOf(AlarmInfo("com.google.android.gms", "RTC_WAKEUP")),
+            ),
+        )
+
+        fun sampleLanScan(): LanScanResult = LanScanResult(
+            scanning = false,
+            devices = listOf(
+                LanDevice("192.168.1.1", "50:C7:BF:11:22:33", "router.local", "TP-Link"),
+                LanDevice("192.168.1.42", "00:1A:11:AA:BB:CC", "pixel.local", "Google"),
             ),
         )
     }

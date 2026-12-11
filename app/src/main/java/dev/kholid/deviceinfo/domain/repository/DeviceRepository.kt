@@ -12,9 +12,12 @@ import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.GpuDetail
+import dev.kholid.deviceinfo.domain.model.LanScanResult
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.NetworkProbeRequest
+import dev.kholid.deviceinfo.domain.model.NetworkProbeResult
 import dev.kholid.deviceinfo.domain.model.PrivilegeStatus
 import dev.kholid.deviceinfo.domain.model.SensorInfo
 import dev.kholid.deviceinfo.domain.model.SensorReading
@@ -68,4 +71,8 @@ interface DeviceRepository {
     fun processes(): Flow<TaskManagerSnapshot>
 
     fun wakelocks(): Flow<WakelocksSnapshot>
+
+    fun scanLan(): Flow<LanScanResult>
+
+    suspend fun networkProbe(request: NetworkProbeRequest): NetworkProbeResult
 }

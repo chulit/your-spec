@@ -140,6 +140,12 @@
     <string name="alarms_section_title">Alarm terjadwal</string>
     <string name="alarms_empty">Tidak ada alarm aktif</string>
 
+    <string name="lan_scan_start">Pindai LAN</string>
+    <string name="netutils_host_label">Host atau IP</string>
+    <string name="netutils_port_label">Port TCP</string>
+    <string name="netutils_run">Jalankan</string>
+    <string name="action_cancel">Batal</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

@@ -84,11 +84,15 @@ import dev.kholid.deviceinfo.data.system.mapRawDisplay
 import dev.kholid.deviceinfo.data.system.mapRawSensor
 import dev.kholid.deviceinfo.data.system.mapRawStorageVolume
 import dev.kholid.deviceinfo.data.system.mapRawUsbDevice
+import dev.kholid.deviceinfo.data.system.lookupOuiVendor
 import dev.kholid.deviceinfo.data.system.parseCpuTimes
+import dev.kholid.deviceinfo.data.system.parsePingLatencyMs
 import dev.kholid.deviceinfo.data.system.parseProcMemInfo
+import dev.kholid.deviceinfo.data.system.parseProcNetArp
 import dev.kholid.deviceinfo.data.system.parseThermalZones
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
+import dev.kholid.deviceinfo.data.system.sanitizeHost
 import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.AppUsage
@@ -106,9 +110,14 @@ import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.GrantedPermission
+import dev.kholid.deviceinfo.domain.model.LanDevice
+import dev.kholid.deviceinfo.domain.model.LanScanResult
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.NetworkProbeRequest
+import dev.kholid.deviceinfo.domain.model.NetworkProbeResult
+import dev.kholid.deviceinfo.domain.model.NetworkProbeType
 import dev.kholid.deviceinfo.domain.model.PrivilegeMode
 import dev.kholid.deviceinfo.domain.model.PrivilegeStatus
 import dev.kholid.deviceinfo.domain.model.ProcessInfo
@@ -125,6 +134,9 @@ import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.model.WakelocksSnapshot
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -138,6 +150,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 class AndroidDeviceRepository(
     private val context: Context,
@@ -686,6 +699,95 @@ class AndroidDeviceRepository(
             rootAvailable = rootAvailable,
         )
     }
+
+    override fun scanLan(): Flow<LanScanResult> = flow {
+        emit(LanScanResult(scanning = true, devices = emptyList()))
+        val arpEntries = runCatching {
+            parseProcNetArp(File("/proc/net/arp").readText())
+        }.getOrDefault(emptyList())
+
+        val devices = LinkedHashMap<String, LanDevice>()
+        arpEntries.forEach { (ip, mac) ->
+            val host = runCatching { InetAddress.getByName(ip).canonicalHostName }
+                .getOrNull()?.takeIf { it != ip }
+            devices[ip] = LanDevice(
+                ip = ip,
+                mac = mac,
+                hostname = host,
+                vendor = lookupOuiVendor(mac),
+            )
+        }
+        emit(LanScanResult(scanning = true, devices = devices.values.toList()))
+
+        val prefix = devices.keys.firstOrNull()?.substringBeforeLast('.')
+        if (prefix != null) {
+            for (i in 1..254) {
+                if (!currentCoroutineContext().isActive) break
+                val ip = "$prefix.$i"
+                if (devices.containsKey(ip)) continue
+                val reachable = runCatching { InetAddress.getByName(ip).isReachable(120) }
+                    .getOrDefault(false)
+                if (reachable) {
+                    val host = runCatching { InetAddress.getByName(ip).canonicalHostName }
+                        .getOrNull()?.takeIf { it != ip }
+                    devices[ip] = LanDevice(ip = ip, mac = null, hostname = host, vendor = null)
+                    emit(LanScanResult(scanning = true, devices = devices.values.toList()))
+                }
+            }
+        }
+        emit(LanScanResult(scanning = false, devices = devices.values.toList()))
+    }.flowOn(ioDispatcher)
+
+    override suspend fun networkProbe(request: NetworkProbeRequest): NetworkProbeResult =
+        withContext(ioDispatcher) {
+            val host = sanitizeHost(request.host)
+                ?: return@withContext NetworkProbeResult(false, "Host tidak valid")
+            val started = elapsedRealtime()
+            when (request.type) {
+                NetworkProbeType.PING -> {
+                    val res = shellExecutor.run("ping -c 3 -W 2 $host")
+                    val latency = parsePingLatencyMs(res.output)
+                    NetworkProbeResult(
+                        success = res.exitCode == 0,
+                        output = res.output.ifBlank { "Timeout / tidak ada respons" },
+                        latencyMs = latency,
+                    )
+                }
+                NetworkProbeType.TRACEROUTE -> {
+                    val sb = StringBuilder()
+                    for (ttl in 1..8) {
+                        if (!currentCoroutineContext().isActive) break
+                        val res = shellExecutor.run("ping -c 1 -t $ttl -W 1 $host")
+                        val line = res.output.lineSequence()
+                            .firstOrNull { it.contains("From ") || it.contains("bytes from") }
+                            ?: "$ttl: *"
+                        sb.appendLine("$ttl: $line")
+                        if (res.exitCode == 0) break
+                    }
+                    NetworkProbeResult(true, sb.toString().trim(), elapsedRealtime() - started)
+                }
+                NetworkProbeType.DNS_LOOKUP -> {
+                    runCatching {
+                        val addrs = InetAddress.getAllByName(host)
+                        val out = addrs.joinToString("\n") { "${it.hostAddress} (${it.canonicalHostName})" }
+                        NetworkProbeResult(true, out, elapsedRealtime() - started)
+                    }.getOrElse { err ->
+                        NetworkProbeResult(false, err.message ?: "DNS lookup gagal")
+                    }
+                }
+                NetworkProbeType.TCP_PORT -> {
+                    runCatching {
+                        Socket().use { socket ->
+                            socket.connect(InetSocketAddress(host, request.port), request.timeoutMs)
+                        }
+                        val ms = elapsedRealtime() - started
+                        NetworkProbeResult(true, "Port ${request.port} terbuka (${ms} ms)", ms)
+                    }.getOrElse { err ->
+                        NetworkProbeResult(false, "Port ${request.port} tertutup/timeout: ${err.message}")
+                    }
+                }
+            }
+        }
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

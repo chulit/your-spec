@@ -4,10 +4,10 @@
 
 **Blocked by:** 11 (Tools hub + Permissions Explorer).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Scan LAN menampilkan hasil dari ARP/ping sweep dan reverse DNS.
-- [ ] Vendor OUI dipetakan dari data publik yang dibundel sendiri.
-- [ ] Ping/traceroute/DNS/port menampilkan output dan error yang bisa dibaca.
-- [ ] Operasi bisa dibatalkan dan tidak memblokir UI.
-- [ ] Unit test memverifikasi parser output dan timeout.
+- [x] Scan LAN menampilkan hasil dari ARP/ping sweep dan reverse DNS.
+- [x] Vendor OUI dipetakan dari data publik yang dibundel sendiri.
+- [x] Ping/traceroute/DNS/port menampilkan output dan error yang bisa dibaca.
+- [x] Operasi bisa dibatalkan dan tidak memblokir UI.
+- [x] Unit test memverifikasi parser output dan timeout.
