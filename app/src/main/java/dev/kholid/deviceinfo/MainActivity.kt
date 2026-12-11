@@ -4,6 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kholid.deviceinfo.data.local.AppSettings
+import dev.kholid.deviceinfo.data.local.ThemeMode
 import dev.kholid.deviceinfo.ui.MainScreen
 import dev.kholid.deviceinfo.ui.theme.DeviceInfoTheme
 
@@ -12,11 +17,26 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val repository = (application as DeviceInfoApp).container.deviceRepository
+        val container = (application as DeviceInfoApp).container
 
         setContent {
-            DeviceInfoTheme {
-                MainScreen(repository = repository)
+            val settings by container.preferencesStore.settings.collectAsStateWithLifecycle(
+                initialValue = AppSettings(),
+            )
+            val darkTheme = when (settings.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            DeviceInfoTheme(
+                darkTheme = darkTheme,
+                dynamicColor = settings.dynamicColor,
+                accentIndex = settings.accentIndex,
+            ) {
+                MainScreen(
+                    repository = container.deviceRepository,
+                    preferencesStore = container.preferencesStore,
+                )
             }
         }
     }

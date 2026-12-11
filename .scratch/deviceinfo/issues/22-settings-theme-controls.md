@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Toggle warna dinamis berfungsi dan fallback aksen dipakai saat dimatikan.
-- [ ] Mode terang/gelap mengikuti sistem atau override pengguna.
-- [ ] Satuan suhu dan interval sampling tersimpan di DataStore.
-- [ ] Status izin/privilege ditampilkan dengan aksi menuju pengaturan.
-- [ ] Unit test round-trip DataStore dan perubahan state tema.
+- [x] Toggle warna dinamis berfungsi dan fallback aksen dipakai saat dimatikan.
+- [x] Mode terang/gelap mengikuti sistem atau override pengguna.
+- [x] Satuan suhu dan interval sampling tersimpan di DataStore.
+- [x] Status izin/privilege ditampilkan dengan aksi menuju pengaturan.
+- [x] Unit test round-trip DataStore dan perubahan state tema.

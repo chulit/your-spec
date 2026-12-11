@@ -175,6 +175,18 @@
     <string name="overlay_channel_name">Floating Monitor</string>
     <string name="overlay_notification_text">Memantau metrik perangkat secara langsung</string>
 
+    <string name="settings_theme_title">Tema &amp; Material You</string>
+    <string name="settings_dynamic_color">Warna dinamis (wallpaper)</string>
+    <string name="settings_theme_system">Sistem</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="settings_units_title">Satuan &amp; interval sampling</string>
+    <string name="settings_overlay_title">Floating Monitor Overlay</string>
+    <string name="settings_overlay_start">Aktifkan overlay</string>
+    <string name="settings_overlay_stop">Matikan overlay</string>
+    <string name="settings_privilege_title">Izin &amp; privilege</string>
+    <string name="settings_privilege_mode">Mode aktif</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

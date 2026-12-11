@@ -16,10 +16,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.kholid.deviceinfo.R
+import dev.kholid.deviceinfo.data.local.AppPreferencesStore
+import dev.kholid.deviceinfo.data.local.InMemoryAppPreferencesStore
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.benchmark.BenchmarkRoute
 import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
 import dev.kholid.deviceinfo.ui.dashboard.DashboardRoute
+import dev.kholid.deviceinfo.ui.settings.SettingsRoute
 import dev.kholid.deviceinfo.ui.hardware.BatteryRoute
 import dev.kholid.deviceinfo.ui.hardware.CameraRoute
 import dev.kholid.deviceinfo.ui.hardware.ConnectivityRoute
@@ -51,6 +54,7 @@ import dev.kholid.deviceinfo.ui.tools.WifiScannerRoute
 fun MainScreen(
     repository: DeviceRepository,
     modifier: Modifier = Modifier,
+    preferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -246,7 +250,10 @@ fun MainScreen(
                 BenchmarkRoute(repository = repository)
             }
             composable(TopLevelDestination.SETTINGS.route) {
-                PlaceholderScreen(R.string.settings_title, R.string.settings_body)
+                SettingsRoute(
+                    preferencesStore = preferencesStore,
+                    repository = repository,
+                )
             }
         }
     }
