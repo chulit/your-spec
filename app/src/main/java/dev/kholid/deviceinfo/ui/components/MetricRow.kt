@@ -9,10 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.Metric
 
@@ -39,22 +37,13 @@ fun MetricRow(
             Text(
                 text = metric.value ?: statusText(metric.status),
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (metric.value == null) {
-                    MaterialTheme.colorScheme.error
-                } else {
-                    MaterialTheme.colorScheme.onSurface
+                color = when {
+                    metric.value != null -> MaterialTheme.colorScheme.onSurface
+                    metric.status is DataStatus.Error -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 textAlign = TextAlign.End,
             )
         }
     }
-}
-
-@Composable
-private fun statusText(status: DataStatus): String = when (status) {
-    DataStatus.Available -> ""
-    DataStatus.Unavailable -> stringResource(R.string.status_unavailable)
-    DataStatus.PermissionRequired -> stringResource(R.string.status_permission_required)
-    DataStatus.PrivilegeRequired -> stringResource(R.string.status_privilege_required)
-    is DataStatus.Error -> status.message
 }

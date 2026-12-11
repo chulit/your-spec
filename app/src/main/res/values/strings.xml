@@ -1,19 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Device Info</string>
+    <string name="app_name">Info Perangkat</string>
 
-    <string name="tab_dashboard">Dashboard</string>
-    <string name="tab_hardware">Hardware</string>
-    <string name="tab_tools">Tools</string>
-    <string name="tab_benchmark">Benchmark</string>
+    <string name="tab_dashboard">Ringkasan</string>
+    <string name="tab_hardware">Perangkat</string>
+    <string name="tab_tools">Alat</string>
+    <string name="tab_benchmark">Uji Performa</string>
     <string name="tab_settings">Pengaturan</string>
 
     <string name="dashboard_title">Ringkasan Perangkat</string>
+    <string name="dashboard_live_title">Metrik Langsung</string>
     <string name="label_manufacturer">Produsen</string>
     <string name="label_model">Model</string>
     <string name="label_soc">SoC</string>
     <string name="label_android">Android</string>
     <string name="label_security_patch">Patch keamanan</string>
+
+    <string name="gauge_cpu">CPU</string>
+    <string name="gauge_memory">RAM</string>
+    <string name="gauge_battery">Baterai</string>
+    <string name="gauge_temperature">Suhu</string>
+
+    <string name="health_title">Kesehatan Perangkat</string>
+    <string name="health_overall">Skor keseluruhan</string>
+    <string name="health_battery">Baterai</string>
+    <string name="health_thermal">Thermal</string>
+    <string name="health_storage">Penyimpanan</string>
+    <string name="health_memory">Memori</string>
 
     <string name="status_loading">Memuat data perangkat…</string>
     <string name="status_unavailable">Tidak tersedia</string>
@@ -22,11 +35,11 @@
     <string name="dashboard_unavailable">Data perangkat tidak dapat dibaca di perangkat ini.</string>
     <string name="action_retry">Muat ulang</string>
 
-    <string name="hardware_title">Hardware</string>
+    <string name="hardware_title">Perangkat</string>
     <string name="hardware_body">CPU, GPU, memori, storage, layar, baterai, thermal, sensor, kamera, konektivitas, dan USB akan tampil di sini.</string>
-    <string name="tools_title">Tools</string>
+    <string name="tools_title">Alat</string>
     <string name="tools_body">Task manager, wakelock, screen time, network tools, permissions explorer, dan diagnostik akan tersedia di sini.</string>
-    <string name="benchmark_title">Benchmark</string>
+    <string name="benchmark_title">Uji Performa</string>
     <string name="benchmark_body">Benchmark CPU, memori, disk, dan GPU beserta histori dan timeline akan tersedia di sini.</string>
     <string name="settings_title">Pengaturan</string>
     <string name="settings_body">Tema Material You, satuan, interval sampling, serta status izin dan privilege akan diatur di sini.</string>

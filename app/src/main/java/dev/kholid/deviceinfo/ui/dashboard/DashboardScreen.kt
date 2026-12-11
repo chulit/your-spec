@@ -2,6 +2,7 @@ package dev.kholid.deviceinfo.ui.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,10 +25,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.data.fake.FakeDeviceRepository
+import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
+import dev.kholid.deviceinfo.domain.model.HealthSummary
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
+import dev.kholid.deviceinfo.ui.components.MetricGauge
 import dev.kholid.deviceinfo.ui.components.MetricRow
+import dev.kholid.deviceinfo.ui.components.statusText
 import dev.kholid.deviceinfo.ui.theme.DeviceInfoTheme
+import java.util.Locale
 
 @Composable
 fun DashboardRoute(
@@ -51,8 +57,12 @@ fun DashboardScreen(
 ) {
     when (state) {
         DashboardUiState.Loading -> LoadingState(modifier)
-        is DashboardUiState.Unavailable -> UnavailableState(onRetry = onRetry, modifier = modifier)
-        is DashboardUiState.Content -> IdentityContent(identity = state.identity, modifier = modifier)
+        is DashboardUiState.Unavailable -> UnavailableState(
+            status = state.status,
+            onRetry = onRetry,
+            modifier = modifier,
+        )
+        is DashboardUiState.Content -> DashboardContent(state = state, modifier = modifier)
     }
 }
 
@@ -74,6 +84,7 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 
 @Composable
 private fun UnavailableState(
+    status: DataStatus,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -81,7 +92,7 @@ private fun UnavailableState(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -89,6 +100,13 @@ private fun UnavailableState(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (status != DataStatus.Unavailable) {
+            Text(
+                text = statusText(status),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         FilledTonalButton(onClick = onRetry) {
             Text(stringResource(R.string.action_retry))
         }
@@ -96,8 +114,8 @@ private fun UnavailableState(
 }
 
 @Composable
-private fun IdentityContent(
-    identity: DeviceIdentity,
+private fun DashboardContent(
+    state: DashboardUiState.Content,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -112,20 +130,60 @@ private fun IdentityContent(
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                MetricRow(stringResource(R.string.label_manufacturer), identity.manufacturer)
-                MetricRow(stringResource(R.string.label_model), identity.model)
-                MetricRow(stringResource(R.string.label_soc), identity.soc)
-                MetricRow(stringResource(R.string.label_android), identity.androidVersion)
-                MetricRow(stringResource(R.string.label_security_patch), identity.securityPatch)
-            }
+        IdentityCard(identity = state.identity)
+        Text(
+            text = stringResource(R.string.dashboard_live_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetricGauge(
+                label = stringResource(R.string.gauge_cpu),
+                metric = state.live.cpuLoad,
+                modifier = Modifier.weight(1f),
+            )
+            MetricGauge(
+                label = stringResource(R.string.gauge_memory),
+                metric = state.live.memoryUsed,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            MetricGauge(
+                label = stringResource(R.string.gauge_battery),
+                metric = state.live.batteryLevel,
+                modifier = Modifier.weight(1f),
+            )
+            MetricGauge(
+                label = stringResource(R.string.gauge_temperature),
+                metric = state.live.batteryTemperatureC,
+                modifier = Modifier.weight(1f),
+                fraction = { ((it - 20f) / 60f).coerceIn(0f, 1f) },
+                valueText = { String.format(Locale.getDefault(), "%.1f °C", it) },
+            )
+        }
+        HealthCard(health = state.health)
+    }
+}
+
+@Composable
+private fun IdentityCard(
+    identity: DeviceIdentity,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            MetricRow(stringResource(R.string.label_manufacturer), identity.manufacturer)
+            MetricRow(stringResource(R.string.label_model), identity.model)
+            MetricRow(stringResource(R.string.label_soc), identity.soc)
+            MetricRow(stringResource(R.string.label_android), identity.androidVersion)
+            MetricRow(stringResource(R.string.label_security_patch), identity.securityPatch)
         }
     }
 }
@@ -133,9 +191,14 @@ private fun IdentityContent(
 @Preview(showBackground = true)
 @Composable
 private fun DashboardContentPreview() {
+    val live = FakeDeviceRepository.sampleLiveMetrics()
     DeviceInfoTheme(dynamicColor = false) {
         DashboardScreen(
-            state = DashboardUiState.Content(FakeDeviceRepository.sampleIdentity()),
+            state = DashboardUiState.Content(
+                identity = FakeDeviceRepository.sampleIdentity(),
+                live = live,
+                health = HealthSummary.from(live),
+            ),
             onRetry = {},
         )
     }

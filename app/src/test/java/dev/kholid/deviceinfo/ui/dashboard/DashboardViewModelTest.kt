@@ -1,9 +1,13 @@
 package dev.kholid.deviceinfo.ui.dashboard
 
 import dev.kholid.deviceinfo.data.fake.FakeDeviceRepository
+import dev.kholid.deviceinfo.domain.model.DataStatus
+import dev.kholid.deviceinfo.domain.model.LiveMetrics
+import dev.kholid.deviceinfo.domain.model.Metric
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -30,7 +34,7 @@ class DashboardViewModelTest {
     }
 
     @Test
-    fun `starts in loading and then shows identity content`() = runTest(dispatcher) {
+    fun `starts in loading and then shows identity with live metrics`() = runTest(dispatcher) {
         val viewModel = DashboardViewModel(FakeDeviceRepository())
 
         assertEquals(DashboardUiState.Loading, viewModel.uiState.value)
@@ -39,8 +43,51 @@ class DashboardViewModelTest {
 
         val state = viewModel.uiState.value
         assertTrue(state is DashboardUiState.Content)
-        val identity = (state as DashboardUiState.Content).identity
-        assertEquals("Pixel 8 Pro", identity.model.value)
+        val content = state as DashboardUiState.Content
+        assertEquals("Pixel 8 Pro", content.identity.model.value)
+        assertEquals(0.37f, content.live.cpuLoad.value)
+        assertEquals(62, content.health.overall.value)
+    }
+
+    @Test
+    fun `updates gauges when a new live sample arrives`() = runTest(dispatcher) {
+        val first = FakeDeviceRepository.sampleLiveMetrics()
+        val second = first.copy(cpuLoad = Metric.available(0.9f))
+        val viewModel = DashboardViewModel(
+            FakeDeviceRepository(liveSnapshots = listOf(first, second)),
+        )
+
+        advanceTimeBy(100)
+
+        assertEquals(
+            0.37f,
+            (viewModel.uiState.value as DashboardUiState.Content).live.cpuLoad.value,
+        )
+
+        advanceTimeBy(1_000)
+
+        assertEquals(
+            0.9f,
+            (viewModel.uiState.value as DashboardUiState.Content).live.cpuLoad.value,
+        )
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `keeps content and exposes status when a single metric fails`() = runTest(dispatcher) {
+        val live = FakeDeviceRepository.sampleLiveMetrics().copy(
+            cpuLoad = Metric.missing(DataStatus.Error("CPU tidak terbaca")),
+        )
+        val viewModel = DashboardViewModel(
+            FakeDeviceRepository(liveSnapshots = listOf(live)),
+        )
+
+        advanceUntilIdle()
+
+        val content = viewModel.uiState.value as DashboardUiState.Content
+        assertEquals(null, content.live.cpuLoad.value)
+        assertEquals(DataStatus.Error("CPU tidak terbaca"), content.live.cpuLoad.status)
+        assertEquals(0.61f, content.live.memoryUsed.value)
     }
 
     @Test
@@ -51,6 +98,28 @@ class DashboardViewModelTest {
 
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value is DashboardUiState.Unavailable)
+        val state = viewModel.uiState.value
+        assertTrue(state is DashboardUiState.Unavailable)
+        assertEquals(DataStatus.Unavailable, (state as DashboardUiState.Unavailable).status)
+    }
+
+    @Test
+    fun `refresh reloads device data`() = runTest(dispatcher) {
+        val viewModel = DashboardViewModel(FakeDeviceRepository())
+        advanceUntilIdle()
+
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state is DashboardUiState.Content)
+        assertEquals(0.37f, (state as DashboardUiState.Content).live.cpuLoad.value)
+    }
+
+    @Test
+    fun `live metrics flow contains values for gauges`() = runTest(dispatcher) {
+        val snapshot: LiveMetrics = FakeDeviceRepository.sampleLiveMetrics()
+        assertEquals(0.82f, snapshot.batteryLevel.value)
+        assertEquals(38.5f, snapshot.batteryTemperatureC.value)
     }
 }

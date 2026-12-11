@@ -4,10 +4,14 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Gauge dan health ring diperbarui minimal 1 Hz dari `DeviceRepository`.
-- [ ] Nilai yang tidak tersedia ditampilkan sebagai status, bukan angka 0.
-- [ ] Pembacaan berhenti saat halaman tidak aktif dan tidak ada kebocoran listener.
-- [ ] Unit test memverifikasi transisi state live, termasuk saat salah satu metrik error.
-- [ ] UI test menampilkan gauge dari state fake.
+- [x] Gauge dan health ring diperbarui minimal 1 Hz dari `DeviceRepository`.
+- [x] Nilai yang tidak tersedia ditampilkan sebagai status, bukan angka 0.
+- [x] Pembacaan berhenti saat halaman tidak aktif dan tidak ada kebocoran listener.
+- [x] Unit test memverifikasi transisi state live, termasuk saat salah satu metrik error.
+- [x] UI test menampilkan gauge dari state fake.
+
+## Comments
+
+- 2026-12-11: Implemented with `DeviceRepository.liveMetrics()` sampling every 1 s from `/proc/stat`, `ActivityManager`, `BatteryManager`, `StatFs`, and `PowerManager`. Verified `./gradlew :app:testDebugUnitTest` (13 tests), `:app:lintDebug`, and `./gradlew :app:connectedDebugAndroidTest` (2 Compose tests on API 31 emulator).

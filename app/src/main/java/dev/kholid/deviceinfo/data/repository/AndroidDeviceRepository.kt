@@ -1,44 +1,74 @@
 package dev.kholid.deviceinfo.data.repository
 
+import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.os.Build
-import dev.kholid.deviceinfo.data.AndroidProps
+import android.os.PowerManager
+import android.os.StatFs
+import dev.kholid.deviceinfo.data.SystemPropertyReader
+import dev.kholid.deviceinfo.data.system.CpuTimes
+import dev.kholid.deviceinfo.data.system.cpuLoad
+import dev.kholid.deviceinfo.data.system.parseCpuTimes
+import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
+import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
+import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.isActive
 
 class AndroidDeviceRepository(
-    private val props: AndroidProps = AndroidProps(),
+    private val context: Context,
+    private val props: SystemPropertyReader = SystemPropertyReader(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val sampleIntervalMillis: Long = 1_000L,
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flow {
         emit(loadIdentity())
     }.flowOn(ioDispatcher)
 
-    private fun loadIdentity(): DeviceIdentity = DeviceIdentity(
-        manufacturer = Build.MANUFACTURER
-            .takeIf { it.isNotBlank() }
-            ?.replaceFirstChar { it.uppercase() }
-            ?.let { Metric.available(it) }
-            ?: Metric.missing(),
-        model = Build.MODEL
-            .takeIf { it.isNotBlank() }
-            ?.let { Metric.available(it) }
-            ?: Metric.missing(),
-        soc = socModel()?.let { Metric.available(it) } ?: Metric.missing(),
-        androidVersion = Metric.available("${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}"),
-        securityPatch = Build.VERSION.SECURITY_PATCH
-            .takeIf { it.isNotBlank() }
-            ?.let { Metric.available(it) }
-            ?: Metric.missing(),
-    )
+    override fun liveMetrics(): Flow<LiveMetrics> = flow {
+        var previous = readCpuTimes()
+        while (currentCoroutineContext().isActive) {
+            delay(sampleIntervalMillis)
+            val current = readCpuTimes()
+            emit(snapshot(previous, current))
+            previous = current
+        }
+    }.flowOn(ioDispatcher)
 
-    private fun socModel(): String? {
+    private fun loadIdentity(): DeviceIdentity {
+        val release = Build.VERSION.RELEASE.orEmpty().trim()
+        return DeviceIdentity(
+            manufacturer = Build.MANUFACTURER.toMetric(),
+            model = Build.MODEL.toMetric(),
+            soc = socName().toMetric(),
+            androidVersion = if (release.isEmpty()) {
+                Metric.missing()
+            } else {
+                Metric.available("$release · API ${Build.VERSION.SDK_INT}")
+            },
+            securityPatch = Build.VERSION.SECURITY_PATCH.toMetric(),
+        )
+    }
+
+    private fun String?.toMetric(): Metric<String> =
+        this?.trim()?.takeIf { it.isNotEmpty() }?.let { Metric.available(it) } ?: Metric.missing()
+
+    private fun socName(): String? {
         val vendor = props.get("ro.soc.manufacturer")
         val model = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Build.SOC_MODEL.takeIf { it.isNotBlank() }
@@ -52,4 +82,94 @@ class AndroidDeviceRepository(
             else -> props.get("ro.board.platform") ?: Build.HARDWARE.takeIf { it.isNotBlank() }
         }
     }
+
+    private fun snapshot(previous: CpuTimes?, current: CpuTimes?): LiveMetrics {
+        val battery = readBattery()
+        return LiveMetrics(
+            cpuLoad = if (previous != null && current != null) {
+                cpuLoad(previous, current)?.let { Metric.available(it) } ?: Metric.missing()
+            } else {
+                Metric.missing()
+            },
+            memoryUsed = readMetric(::memoryUsedFraction),
+            batteryLevel = battery.level,
+            batteryTemperatureC = battery.temperatureC,
+            storageUsed = readMetric(::storageUsedFraction),
+            thermalStatus = readMetric(::thermalStatus),
+        )
+    }
+
+    private fun readCpuTimes(): CpuTimes? = runCatching {
+        parseCpuTimes(File("/proc/stat").readText())
+    }.getOrNull()
+
+    private fun memoryUsedFraction(): Float? {
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return null
+        val info = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(info)
+        if (info.totalMem <= 0L) return null
+        return ((info.totalMem - info.availMem).toFloat() / info.totalMem).coerceIn(0f, 1f)
+    }
+
+    private fun storageUsedFraction(): Float? {
+        val stats = StatFs(context.filesDir.absolutePath)
+        val total = stats.totalBytes
+        if (total <= 0L) return null
+        return ((total - stats.availableBytes).toFloat() / total).coerceIn(0f, 1f)
+    }
+
+    private fun thermalStatus(): ThermalStatus {
+        val manager = context.getSystemService(PowerManager::class.java)
+            ?: return ThermalStatus.NONE
+        return when (manager.currentThermalStatus) {
+            PowerManager.THERMAL_STATUS_LIGHT -> ThermalStatus.LIGHT
+            PowerManager.THERMAL_STATUS_MODERATE -> ThermalStatus.MODERATE
+            PowerManager.THERMAL_STATUS_SEVERE -> ThermalStatus.SEVERE
+            PowerManager.THERMAL_STATUS_CRITICAL -> ThermalStatus.CRITICAL
+            PowerManager.THERMAL_STATUS_EMERGENCY -> ThermalStatus.EMERGENCY
+            PowerManager.THERMAL_STATUS_SHUTDOWN -> ThermalStatus.SHUTDOWN
+            else -> ThermalStatus.NONE
+        }
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun readBattery(): BatteryReading {
+        val intent = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
+
+        val levelFromIntent = intent?.let {
+            val level = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (level >= 0 && scale > 0) level.toFloat() / scale else null
+        }
+        val levelFromManager = context.getSystemService(BatteryManager::class.java)
+            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            ?.takeIf { it in 0..100 }
+            ?.div(100f)
+        val level = (levelFromIntent ?: levelFromManager)
+            ?.coerceIn(0f, 1f)
+            ?.let { Metric.available(it) }
+            ?: Metric.missing()
+
+        val temperatureTenths = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+        val temperature = if (temperatureTenths != null && temperatureTenths > 0) {
+            Metric.available(temperatureTenths / 10f)
+        } else {
+            Metric.missing()
+        }
+
+        return BatteryReading(level = level, temperatureC = temperature)
+    }
+
+    private inline fun <T> readMetric(crossinline block: () -> T?): Metric<T> = try {
+        block()?.let { Metric.available(it) } ?: Metric.missing()
+    } catch (error: Exception) {
+        Metric.missing(DataStatus.Error(error.message ?: error.javaClass.simpleName))
+    }
+
+    private data class BatteryReading(
+        val level: Metric<Float>,
+        val temperatureC: Metric<Float>,
+    )
 }

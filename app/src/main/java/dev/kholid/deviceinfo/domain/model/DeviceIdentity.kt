@@ -8,5 +8,11 @@ data class DeviceIdentity(
     val securityPatch: Metric<String>,
 ) {
     val isEmpty: Boolean
-        get() = listOf(manufacturer, model, soc, androidVersion, securityPatch).all { it.value == null }
+        get() = metrics.all { it.value == null }
+
+    val status: DataStatus
+        get() = metrics.firstOrNull { it.value == null }?.status ?: DataStatus.Available
+
+    private val metrics: List<Metric<String>>
+        get() = listOf(manufacturer, model, soc, androidVersion, securityPatch)
 }
