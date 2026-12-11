@@ -36,6 +36,26 @@ class ProcStatTest {
     }
 
     @Test
+    fun `parses per-core lines and ignores the aggregate line`() {
+        val text = """
+            cpu  200 20 30 700 40 0 10 0 0 0
+            cpu0 100 10 15 350 20 0 5 0 0 0
+            cpu1 100 10 15 350 20 0 5 0 0 0
+            intr 1234
+        """.trimIndent()
+
+        val times = parsePerCoreCpuTimes(text)
+
+        assertEquals(
+            mapOf(
+                0 to CpuTimes(idle = 370, total = 500),
+                1 to CpuTimes(idle = 370, total = 500),
+            ),
+            times,
+        )
+    }
+
+    @Test
     fun `returns null when no time elapsed`() {
         val load = cpuLoad(
             previous = CpuTimes(idle = 500, total = 1_000),
