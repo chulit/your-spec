@@ -16,7 +16,7 @@ fun gitOutput(vararg args: String): String? = runCatching {
 }.getOrNull()
 
 val gitCommitCount = gitOutput("git", "rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
-val appVersionName = "0.1.$gitCommitCount"
+val appVersionName = gitOutput("bash", "scripts/semver.sh") ?: "0.1.0"
 
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {

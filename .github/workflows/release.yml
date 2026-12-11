@@ -51,8 +51,8 @@ jobs:
       - name: Prepare release artifact
         id: version
         run: |
-          COUNT=$(git rev-list --count HEAD)
-          VERSION="v0.1.${COUNT}"
+          SEMVER=$(bash scripts/semver.sh)
+          VERSION="v${SEMVER}"
           echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
             cp app/build/outputs/apk/release/app-release.apk "YourSpec-${VERSION}.apk"
