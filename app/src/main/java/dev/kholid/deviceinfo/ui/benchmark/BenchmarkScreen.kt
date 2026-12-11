@@ -1,5 +1,6 @@
 package dev.kholid.deviceinfo.ui.benchmark
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,9 @@ fun BenchmarkRoute(
     BenchmarkScreen(
         state = state,
         onToggleCategory = vm::toggleCategory,
+        onSetRepeat = vm::setRepeatCount,
+        onSetCooldown = vm::setCooldownSeconds,
+        onToggleCompare = vm::toggleCompareRun,
         onStart = { vm.startBenchmark() },
         onCancel = vm::cancelBenchmark,
         modifier = modifier,
@@ -50,6 +54,9 @@ fun BenchmarkRoute(
 fun BenchmarkScreen(
     state: BenchmarkUiState,
     onToggleCategory: (BenchmarkCategory) -> Unit,
+    onSetRepeat: (Int) -> Unit,
+    onSetCooldown: (Int) -> Unit,
+    onToggleCompare: (Long) -> Unit,
     onStart: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
@@ -77,6 +84,27 @@ fun BenchmarkScreen(
                     selected = cat in state.selectedCategories,
                     onClick = { onToggleCategory(cat) },
                     label = { Text(cat.name) },
+                )
+            }
+        }
+
+        SectionTitle(stringResource(R.string.benchmark_labs_title))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf(1, 2, 3).forEach { rep ->
+                FilterChip(
+                    selected = state.repeatCount == rep,
+                    onClick = { onSetRepeat(rep) },
+                    label = { Text("${rep}x") },
+                )
+            }
+            listOf(0, 5, 10).forEach { cd ->
+                FilterChip(
+                    selected = state.cooldownSeconds == cd,
+                    onClick = { onSetCooldown(cd) },
+                    label = { Text("${cd}s cooldown") },
                 )
             }
         }
@@ -138,6 +166,84 @@ fun BenchmarkScreen(
                     }
                     state.totalScore?.let { total ->
                         MetricRow(stringResource(R.string.benchmark_total_score), Metric.available(total.toString()))
+                    }
+                    if (prog.timeline.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.benchmark_timeline_points, prog.timeline.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        prog.timeline.takeLast(4).forEach { pt ->
+                            val tempStr = pt.temperatureC?.let { "%.1f°C".format(it) } ?: "-"
+                            val batStr = pt.batteryLevel?.let { "$it%" } ?: "-"
+                            Text(
+                                text = "${pt.elapsedMs}ms · Suhu $tempStr · Baterai $batStr",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.compareIds.size == 2) {
+            val first = state.history.firstOrNull { it.id == state.compareIds[0] }
+            val second = state.history.firstOrNull { it.id == state.compareIds[1] }
+            if (first != null && second != null) {
+                val delta = second.totalScore - first.totalScore
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = stringResource(R.string.benchmark_compare_title),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = "#${first.id} (${first.totalScore}) vs #${second.id} (${second.totalScore}) · Delta: ${if (delta >= 0) "+$delta" else "$delta"}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        }
+
+        SectionTitle(stringResource(R.string.benchmark_history_title))
+        if (state.history.isEmpty()) {
+            Text(
+                text = stringResource(R.string.benchmark_history_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            state.history.forEach { run ->
+                val selectedForCompare = run.id in state.compareIds
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggleCompare(run.id) },
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selectedForCompare) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                    ),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Run #${run.id} · Skor ${run.totalScore}",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        val maxTemp = run.maxTempC?.let { " · Maks %.1f°C".format(it) }.orEmpty()
+                        Text(
+                            text = "Durasi ${run.durationMs}ms$maxTemp",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

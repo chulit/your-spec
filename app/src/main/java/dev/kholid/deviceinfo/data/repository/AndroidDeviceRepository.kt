@@ -52,9 +52,11 @@ import dev.kholid.deviceinfo.core.shell.ShellExecutor
 import dev.kholid.deviceinfo.data.SystemPropertyReader
 import dev.kholid.deviceinfo.data.local.AppUsageStore
 import dev.kholid.deviceinfo.data.local.BatterySampleStore
+import dev.kholid.deviceinfo.data.local.BenchmarkRunStore
 import dev.kholid.deviceinfo.data.local.DailyAppUsageRecord
 import dev.kholid.deviceinfo.data.local.SqliteAppUsageStore
 import dev.kholid.deviceinfo.data.local.SqliteBatterySampleStore
+import dev.kholid.deviceinfo.data.local.SqliteBenchmarkRunStore
 import dev.kholid.deviceinfo.data.system.RawAppUsage
 import dev.kholid.deviceinfo.data.system.RawNetworkBucket
 import dev.kholid.deviceinfo.data.system.aggregateAppUsage
@@ -84,6 +86,7 @@ import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.RawUsbDevice
 import dev.kholid.deviceinfo.data.system.buildExportDocument
 import dev.kholid.deviceinfo.data.system.categorizePermission
+import dev.kholid.deviceinfo.data.system.computeTotalBenchmarkScore
 import dev.kholid.deviceinfo.data.system.constellationName
 import dev.kholid.deviceinfo.data.system.cpuLoad
 import dev.kholid.deviceinfo.data.system.frequencyToBand
@@ -119,6 +122,7 @@ import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.BenchmarkCategory
 import dev.kholid.deviceinfo.domain.model.BenchmarkProgress
 import dev.kholid.deviceinfo.domain.model.BenchmarkRequest
+import dev.kholid.deviceinfo.domain.model.BenchmarkRun
 import dev.kholid.deviceinfo.domain.model.BenchmarkTimelinePoint
 import dev.kholid.deviceinfo.domain.model.CameraInfo
 import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
@@ -218,6 +222,7 @@ class AndroidDeviceRepository(
     private val wallClockMillis: () -> Long = System::currentTimeMillis,
     private val usageStore: AppUsageStore = SqliteAppUsageStore(context),
     private val shellExecutor: ShellExecutor = ProcessShellExecutor(),
+    private val benchmarkRunStore: BenchmarkRunStore = SqliteBenchmarkRunStore(context),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flow {
@@ -955,63 +960,95 @@ class AndroidDeviceRepository(
 
     override fun runBenchmark(request: BenchmarkRequest): Flow<BenchmarkProgress> = flow {
         val phases = request.categories.toList().ifEmpty { listOf(BenchmarkCategory.CPU) }
+        val repeats = request.repeatCount.coerceIn(1, 5)
         val scores = mutableMapOf<BenchmarkCategory, Int>()
         val timeline = mutableListOf<BenchmarkTimelinePoint>()
         val startedAt = elapsedRealtime()
-        phases.forEachIndexed { idx, phase ->
-            if (!currentCoroutineContext().isActive) return@flow
-            emit(
-                BenchmarkProgress(
-                    phase = phase,
-                    progress = idx.toFloat() / phases.size,
-                    subProgress = 0.1f,
-                    interimScores = scores.toMap(),
-                    timeline = timeline.toList(),
-                ),
-            )
-            val score = when (phase) {
-                BenchmarkCategory.CPU -> runCpuWorkload { }
-                BenchmarkCategory.MEMORY -> runMemoryWorkload { }
-                BenchmarkCategory.DISK -> {
-                    val avail = storageUsage()?.second ?: 0L
-                    runDiskWorkload(context.cacheDir, avail) { } ?: run {
-                        emit(
-                            BenchmarkProgress(
-                                phase = phase,
-                                progress = idx.toFloat() / phases.size,
-                                subProgress = 0f,
-                                interimScores = scores.toMap(),
-                                error = "Ruang penyimpanan kurang dari 512 MB untuk tes disk",
-                                timeline = timeline.toList(),
-                            ),
-                        )
-                        return@flow
+        var prevCpu = cpuTimesReader()
+        val totalSteps = phases.size * repeats
+        var stepIndex = 0
+
+        for (repeat in 1..repeats) {
+            phases.forEach { phase ->
+                if (!currentCoroutineContext().isActive) return@flow
+                emit(
+                    BenchmarkProgress(
+                        phase = phase,
+                        progress = stepIndex.toFloat() / totalSteps,
+                        subProgress = 0.1f,
+                        interimScores = scores.toMap(),
+                        timeline = timeline.toList(),
+                    ),
+                )
+                val score = when (phase) {
+                    BenchmarkCategory.CPU -> runCpuWorkload { }
+                    BenchmarkCategory.MEMORY -> runMemoryWorkload { }
+                    BenchmarkCategory.DISK -> {
+                        val avail = storageUsage()?.second ?: 0L
+                        runDiskWorkload(context.cacheDir, avail) { } ?: run {
+                            emit(
+                                BenchmarkProgress(
+                                    phase = phase,
+                                    progress = stepIndex.toFloat() / totalSteps,
+                                    subProgress = 0f,
+                                    interimScores = scores.toMap(),
+                                    error = "Ruang penyimpanan kurang dari 512 MB untuk tes disk",
+                                    timeline = timeline.toList(),
+                                ),
+                            )
+                            return@flow
+                        }
                     }
+                    BenchmarkCategory.GPU -> runGpuWorkload { }
                 }
-                BenchmarkCategory.GPU -> runGpuWorkload { }
+                scores[phase] = score
+                stepIndex++
+                val currCpu = cpuTimesReader()
+                val load = if (prevCpu != null && currCpu != null) cpuLoad(prevCpu, currCpu) else null
+                prevCpu = currCpu
+                val bat = readBattery()
+                timeline.add(
+                    BenchmarkTimelinePoint(
+                        elapsedMs = elapsedRealtime() - startedAt,
+                        temperatureC = bat.temperatureC.value,
+                        batteryLevel = bat.level.value?.times(100)?.toInt(),
+                        cpuLoad = load,
+                    ),
+                )
+                val isDone = stepIndex == totalSteps
+                emit(
+                    BenchmarkProgress(
+                        phase = phase,
+                        progress = stepIndex.toFloat() / totalSteps,
+                        subProgress = 1f,
+                        interimScores = scores.toMap(),
+                        completed = isDone,
+                        timeline = timeline.toList(),
+                    ),
+                )
             }
-            scores[phase] = score
-            val bat = readBattery()
-            timeline.add(
-                BenchmarkTimelinePoint(
-                    elapsedMs = elapsedRealtime() - startedAt,
-                    temperatureC = bat.temperatureC.value,
-                    batteryLevel = bat.level.value?.times(100)?.toInt(),
-                    cpuLoad = null,
-                ),
-            )
-            emit(
-                BenchmarkProgress(
-                    phase = phase,
-                    progress = (idx + 1).toFloat() / phases.size,
-                    subProgress = 1f,
-                    interimScores = scores.toMap(),
-                    completed = idx == phases.lastIndex,
+            if (repeat < repeats && request.cooldownSeconds > 0) {
+                delay(request.cooldownSeconds * 1000L)
+            }
+        }
+
+        val durationMs = (elapsedRealtime() - startedAt).coerceAtLeast(1L)
+        runCatching {
+            benchmarkRunStore.insert(
+                BenchmarkRun(
+                    timestampMs = wallClockMillis(),
+                    totalScore = computeTotalBenchmarkScore(scores),
+                    categoryScores = scores.toMap(),
+                    durationMs = durationMs,
+                    maxTempC = timeline.mapNotNull { it.temperatureC }.maxOrNull(),
                     timeline = timeline.toList(),
                 ),
             )
         }
     }.flowOn(ioDispatcher)
+
+    override fun benchmarkHistory(): Flow<List<BenchmarkRun>> =
+        benchmarkRunStore.observeHistory().flowOn(ioDispatcher)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

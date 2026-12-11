@@ -9,6 +9,7 @@ import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.BenchmarkProgress
 import dev.kholid.deviceinfo.domain.model.BenchmarkRequest
+import dev.kholid.deviceinfo.domain.model.BenchmarkRun
 import dev.kholid.deviceinfo.domain.model.CameraInfo
 import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuDetail
@@ -96,4 +97,6 @@ interface DeviceRepository {
     suspend fun exportSnapshot(format: ExportFormat): ExportDocument
 
     fun runBenchmark(request: BenchmarkRequest): Flow<BenchmarkProgress>
+
+    fun benchmarkHistory(): Flow<List<BenchmarkRun>>
 }

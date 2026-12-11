@@ -166,6 +166,11 @@
     <string name="benchmark_cancelled">Benchmark dibatalkan</string>
     <string name="benchmark_phase">Fase: %1$s</string>
     <string name="benchmark_total_score">Skor total</string>
+    <string name="benchmark_labs_title">Benchmark Labs (repeat &amp; cooldown)</string>
+    <string name="benchmark_timeline_points">Timeline (%1$d titik)</string>
+    <string name="benchmark_compare_title">Perbandingan run</string>
+    <string name="benchmark_history_title">Histori benchmark</string>
+    <string name="benchmark_history_empty">Belum ada histori benchmark</string>
 
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>

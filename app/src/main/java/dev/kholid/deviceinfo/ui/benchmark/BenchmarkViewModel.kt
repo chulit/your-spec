@@ -9,6 +9,7 @@ import dev.kholid.deviceinfo.data.system.computeTotalBenchmarkScore
 import dev.kholid.deviceinfo.domain.model.BenchmarkCategory
 import dev.kholid.deviceinfo.domain.model.BenchmarkProgress
 import dev.kholid.deviceinfo.domain.model.BenchmarkRequest
+import dev.kholid.deviceinfo.domain.model.BenchmarkRun
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,10 +21,14 @@ import kotlinx.coroutines.launch
 data class BenchmarkUiState(
     val running: Boolean = false,
     val selectedCategories: Set<BenchmarkCategory> = BenchmarkCategory.entries.toSet(),
+    val repeatCount: Int = 1,
+    val cooldownSeconds: Int = 0,
     val progress: BenchmarkProgress? = null,
     val totalScore: Int? = null,
     val cancelled: Boolean = false,
     val error: String? = null,
+    val history: List<BenchmarkRun> = emptyList(),
+    val compareIds: List<Long> = emptyList(),
 )
 
 class BenchmarkViewModel(
@@ -33,6 +38,36 @@ class BenchmarkViewModel(
     private val _uiState = MutableStateFlow(BenchmarkUiState())
     val uiState: StateFlow<BenchmarkUiState> = _uiState.asStateFlow()
     private var runJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            repository.benchmarkHistory().collect { runs ->
+                _uiState.value = _uiState.value.copy(history = runs)
+            }
+        }
+    }
+
+    fun setRepeatCount(count: Int) {
+        if (!_uiState.value.running) {
+            _uiState.value = _uiState.value.copy(repeatCount = count.coerceIn(1, 5))
+        }
+    }
+
+    fun setCooldownSeconds(seconds: Int) {
+        if (!_uiState.value.running) {
+            _uiState.value = _uiState.value.copy(cooldownSeconds = seconds.coerceIn(0, 30))
+        }
+    }
+
+    fun toggleCompareRun(runId: Long) {
+        val current = _uiState.value.compareIds
+        val updated = when {
+            runId in current -> current - runId
+            current.size >= 2 -> listOf(current.last(), runId)
+            else -> current + runId
+        }
+        _uiState.value = _uiState.value.copy(compareIds = updated)
+    }
 
     fun toggleCategory(category: BenchmarkCategory) {
         if (_uiState.value.running) return
@@ -45,7 +80,13 @@ class BenchmarkViewModel(
         _uiState.value = _uiState.value.copy(selectedCategories = updated)
     }
 
-    fun startBenchmark(request: BenchmarkRequest = BenchmarkRequest(categories = _uiState.value.selectedCategories)) {
+    fun startBenchmark(
+        request: BenchmarkRequest = BenchmarkRequest(
+            categories = _uiState.value.selectedCategories,
+            repeatCount = _uiState.value.repeatCount,
+            cooldownSeconds = _uiState.value.cooldownSeconds,
+        ),
+    ) {
         runJob?.cancel()
         _uiState.value = _uiState.value.copy(
             running = true,

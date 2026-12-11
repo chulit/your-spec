@@ -41,6 +41,12 @@ class BenchmarkViewModelTest {
         assertFalse(vm.uiState.value.running)
         assertNotNull(vm.uiState.value.totalScore)
         assertEquals(7320, vm.uiState.value.totalScore)
+        assertEquals(4, vm.uiState.value.progress?.timeline?.size)
+        assertEquals(2, vm.uiState.value.history.size)
+
+        vm.toggleCompareRun(1L)
+        vm.toggleCompareRun(2L)
+        assertEquals(listOf(1L, 2L), vm.uiState.value.compareIds)
 
         vm.startBenchmark()
         advanceTimeBy(10L)

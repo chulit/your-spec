@@ -13,6 +13,7 @@ import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.BenchmarkCategory
 import dev.kholid.deviceinfo.domain.model.BenchmarkProgress
 import dev.kholid.deviceinfo.domain.model.BenchmarkRequest
+import dev.kholid.deviceinfo.domain.model.BenchmarkRun
 import dev.kholid.deviceinfo.domain.model.BenchmarkTimelinePoint
 import dev.kholid.deviceinfo.domain.model.CameraFacing
 import dev.kholid.deviceinfo.domain.model.CameraInfo
@@ -65,6 +66,7 @@ import dev.kholid.deviceinfo.domain.model.WifiNetwork
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -97,6 +99,7 @@ class FakeDeviceRepository(
     private val logEntries: List<LogEntry> = sampleLogs(),
     private val manifestList: List<AppManifestInfo> = sampleManifests(),
     private val benchmarkStepDelayMs: Long = 10L,
+    private val benchmarkRuns: MutableStateFlow<List<BenchmarkRun>> = MutableStateFlow(sampleBenchmarkRuns()),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -197,7 +200,19 @@ class FakeDeviceRepository(
                 ),
             )
         }
+        val run = BenchmarkRun(
+            id = (benchmarkRuns.value.maxOfOrNull { it.id } ?: 0L) + 1L,
+            timestampMs = 1_700_000_100_000L,
+            totalScore = scores.values.sum(),
+            categoryScores = scores.toMap(),
+            durationMs = phases.size * 500L,
+            maxTempC = timeline.mapNotNull { it.temperatureC }.maxOrNull(),
+            timeline = timeline.toList(),
+        )
+        benchmarkRuns.value = listOf(run) + benchmarkRuns.value
     }
+
+    override fun benchmarkHistory(): Flow<List<BenchmarkRun>> = benchmarkRuns
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -548,6 +563,22 @@ class FakeDeviceRepository(
                 services = listOf(".MonitorService"),
                 receivers = listOf(".WidgetReceiver"),
                 permissions = listOf("android.permission.ACCESS_WIFI_STATE"),
+            ),
+        )
+
+        fun sampleBenchmarkRuns(): List<BenchmarkRun> = listOf(
+            BenchmarkRun(
+                id = 1L,
+                timestampMs = 1_700_000_000_000L,
+                totalScore = 6950,
+                categoryScores = mapOf(
+                    BenchmarkCategory.CPU to 1750,
+                    BenchmarkCategory.MEMORY to 1350,
+                    BenchmarkCategory.DISK to 1600,
+                    BenchmarkCategory.GPU to 2250,
+                ),
+                durationMs = 8_500L,
+                maxTempC = 39.2f,
             ),
         )
     }
