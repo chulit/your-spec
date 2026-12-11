@@ -26,5 +26,5 @@ data class LiveMetrics(
             batteryTemperatureC,
             storageUsed,
             thermalStatus,
-        ).all { it.value == null }
+        ).allUnavailable()
 }

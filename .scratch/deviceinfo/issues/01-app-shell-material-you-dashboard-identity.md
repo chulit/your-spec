@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** done
+**Status:** ready-for-human
 
 - [x] Project berjalan dengan package sendiri, minSdk 29, target/compile SDK 36, Compose.
 - [x] Dynamic color aktif di API 31+ dan fallback palet M3 valid di API 29–30.

@@ -1,15 +1,12 @@
 package dev.kholid.deviceinfo.ui.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +19,7 @@ import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.model.HealthArea
 import dev.kholid.deviceinfo.domain.model.HealthComponent
 import dev.kholid.deviceinfo.domain.model.HealthSummary
+import dev.kholid.deviceinfo.ui.components.MetricRing
 import dev.kholid.deviceinfo.ui.components.statusText
 
 @Composable
@@ -63,21 +61,11 @@ fun HealthCard(
 
 @Composable
 private fun OverallRing(score: Int?) {
-    Box(
-        modifier = Modifier.size(112.dp),
-        contentAlignment = Alignment.Center,
+    MetricRing(
+        progress = score?.div(100f),
+        size = 112.dp,
+        strokeWidth = 11.dp,
     ) {
-        CircularProgressIndicator(
-            progress = { (score ?: 0) / 100f },
-            modifier = Modifier.size(112.dp),
-            strokeWidth = 11.dp,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            color = if (score == null) {
-                MaterialTheme.colorScheme.outlineVariant
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = score?.toString() ?: "—",

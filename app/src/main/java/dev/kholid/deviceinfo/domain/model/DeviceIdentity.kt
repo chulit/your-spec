@@ -8,7 +8,7 @@ data class DeviceIdentity(
     val securityPatch: Metric<String>,
 ) {
     val isEmpty: Boolean
-        get() = metrics.all { it.value == null }
+        get() = metrics.allUnavailable()
 
     val status: DataStatus
         get() = metrics.firstOrNull { it.value == null }?.status ?: DataStatus.Available

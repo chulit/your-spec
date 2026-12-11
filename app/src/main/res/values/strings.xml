@@ -20,6 +20,9 @@
     <string name="gauge_memory">RAM</string>
     <string name="gauge_battery">Baterai</string>
     <string name="gauge_temperature">Suhu</string>
+    <string name="gauge_percent">%1$d%%</string>
+    <string name="gauge_temperature_value">%1$.1f °C</string>
+    <string name="gauge_no_value">—</string>
 
     <string name="health_title">Kesehatan Perangkat</string>
     <string name="health_overall">Skor keseluruhan</string>

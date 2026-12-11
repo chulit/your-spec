@@ -15,12 +15,17 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kholid.deviceinfo.R
@@ -28,12 +33,12 @@ import dev.kholid.deviceinfo.data.fake.FakeDeviceRepository
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.HealthSummary
+import dev.kholid.deviceinfo.domain.model.TemperatureScale
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.components.MetricGauge
 import dev.kholid.deviceinfo.ui.components.MetricRow
 import dev.kholid.deviceinfo.ui.components.statusText
 import dev.kholid.deviceinfo.ui.theme.DeviceInfoTheme
-import java.util.Locale
 
 @Composable
 fun DashboardRoute(
@@ -42,6 +47,22 @@ fun DashboardRoute(
 ) {
     val viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.factory(repository))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.start()
+                Lifecycle.Event.ON_STOP -> viewModel.stop()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.stop()
+        }
+    }
     DashboardScreen(
         state = state,
         onRetry = viewModel::refresh,
@@ -136,6 +157,7 @@ private fun DashboardContent(
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        val health = remember(state.live) { HealthSummary.from(state.live) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MetricGauge(
                 label = stringResource(R.string.gauge_cpu),
@@ -158,11 +180,11 @@ private fun DashboardContent(
                 label = stringResource(R.string.gauge_temperature),
                 metric = state.live.batteryTemperatureC,
                 modifier = Modifier.weight(1f),
-                fraction = { ((it - 20f) / 60f).coerceIn(0f, 1f) },
-                valueText = { String.format(Locale.getDefault(), "%.1f °C", it) },
+                fraction = TemperatureScale::fraction,
+                valueText = { stringResource(R.string.gauge_temperature_value, it) },
             )
         }
-        HealthCard(health = state.health)
+        HealthCard(health = health)
     }
 }
 
@@ -197,7 +219,6 @@ private fun DashboardContentPreview() {
             state = DashboardUiState.Content(
                 identity = FakeDeviceRepository.sampleIdentity(),
                 live = live,
-                health = HealthSummary.from(live),
             ),
             onRetry = {},
         )

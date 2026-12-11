@@ -18,3 +18,5 @@ data class Metric<out T>(
         fun <T> missing(status: DataStatus = DataStatus.Unavailable): Metric<T> = Metric(null, status)
     }
 }
+
+fun List<Metric<*>>.allUnavailable(): Boolean = all { it.value == null }

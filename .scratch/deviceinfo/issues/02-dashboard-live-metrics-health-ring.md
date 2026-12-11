@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** done
+**Status:** ready-for-human
 
 - [x] Gauge dan health ring diperbarui minimal 1 Hz dari `DeviceRepository`.
 - [x] Nilai yang tidak tersedia ditampilkan sebagai status, bukan angka 0.

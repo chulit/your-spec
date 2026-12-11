@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.kholid.deviceinfo.data.fake.FakeDeviceRepository
 import dev.kholid.deviceinfo.domain.model.DataStatus
-import dev.kholid.deviceinfo.domain.model.HealthSummary
 import dev.kholid.deviceinfo.ui.theme.DeviceInfoTheme
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +25,6 @@ class DashboardScreenTest {
                     state = DashboardUiState.Content(
                         identity = FakeDeviceRepository.sampleIdentity(),
                         live = live,
-                        health = HealthSummary.from(live),
                     ),
                     onRetry = {},
                 )

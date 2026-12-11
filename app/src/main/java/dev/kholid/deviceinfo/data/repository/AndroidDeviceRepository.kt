@@ -9,6 +9,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.StatFs
+import android.os.SystemClock
 import dev.kholid.deviceinfo.data.SystemPropertyReader
 import dev.kholid.deviceinfo.data.system.CpuTimes
 import dev.kholid.deviceinfo.data.system.cpuLoad
@@ -34,6 +35,16 @@ class AndroidDeviceRepository(
     private val props: SystemPropertyReader = SystemPropertyReader(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val sampleIntervalMillis: Long = 1_000L,
+    private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
+    private val cpuTimesReader: () -> CpuTimes? = {
+        runCatching { parseCpuTimes(File("/proc/stat").readText()) }.getOrNull()
+    },
+    private val storageUsage: () -> Pair<Long, Long>? = {
+        runCatching {
+            val stats = StatFs(context.filesDir.absolutePath)
+            stats.totalBytes to stats.availableBytes
+        }.getOrNull()
+    },
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flow {
@@ -41,10 +52,12 @@ class AndroidDeviceRepository(
     }.flowOn(ioDispatcher)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
-        var previous = readCpuTimes()
+        var previous = cpuTimesReader()
+        var nextSampleAt = elapsedRealtime()
         while (currentCoroutineContext().isActive) {
-            delay(sampleIntervalMillis)
-            val current = readCpuTimes()
+            nextSampleAt += sampleIntervalMillis
+            delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
+            val current = cpuTimesReader()
             emit(snapshot(previous, current))
             previous = current
         }
@@ -99,10 +112,6 @@ class AndroidDeviceRepository(
         )
     }
 
-    private fun readCpuTimes(): CpuTimes? = runCatching {
-        parseCpuTimes(File("/proc/stat").readText())
-    }.getOrNull()
-
     private fun memoryUsedFraction(): Float? {
         val manager = context.getSystemService(ActivityManager::class.java) ?: return null
         val info = ActivityManager.MemoryInfo()
@@ -112,23 +121,22 @@ class AndroidDeviceRepository(
     }
 
     private fun storageUsedFraction(): Float? {
-        val stats = StatFs(context.filesDir.absolutePath)
-        val total = stats.totalBytes
+        val (total, available) = storageUsage() ?: return null
         if (total <= 0L) return null
-        return ((total - stats.availableBytes).toFloat() / total).coerceIn(0f, 1f)
+        return ((total - available).toFloat() / total).coerceIn(0f, 1f)
     }
 
-    private fun thermalStatus(): ThermalStatus {
-        val manager = context.getSystemService(PowerManager::class.java)
-            ?: return ThermalStatus.NONE
+    private fun thermalStatus(): ThermalStatus? {
+        val manager = context.getSystemService(PowerManager::class.java) ?: return null
         return when (manager.currentThermalStatus) {
+            PowerManager.THERMAL_STATUS_NONE -> ThermalStatus.NONE
             PowerManager.THERMAL_STATUS_LIGHT -> ThermalStatus.LIGHT
             PowerManager.THERMAL_STATUS_MODERATE -> ThermalStatus.MODERATE
             PowerManager.THERMAL_STATUS_SEVERE -> ThermalStatus.SEVERE
             PowerManager.THERMAL_STATUS_CRITICAL -> ThermalStatus.CRITICAL
             PowerManager.THERMAL_STATUS_EMERGENCY -> ThermalStatus.EMERGENCY
             PowerManager.THERMAL_STATUS_SHUTDOWN -> ThermalStatus.SHUTDOWN
-            else -> ThermalStatus.NONE
+            else -> null
         }
     }
 

@@ -2,6 +2,7 @@ package dev.kholid.deviceinfo.ui.dashboard
 
 import dev.kholid.deviceinfo.data.fake.FakeDeviceRepository
 import dev.kholid.deviceinfo.domain.model.DataStatus
+import dev.kholid.deviceinfo.domain.model.HealthSummary
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.Metric
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ class DashboardViewModelTest {
 
         assertEquals(DashboardUiState.Loading, viewModel.uiState.value)
 
+        viewModel.start()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -46,7 +48,7 @@ class DashboardViewModelTest {
         val content = state as DashboardUiState.Content
         assertEquals("Pixel 8 Pro", content.identity.model.value)
         assertEquals(0.37f, content.live.cpuLoad.value)
-        assertEquals(62, content.health.overall.value)
+        assertEquals(62, HealthSummary.from(content.live).overall.value)
     }
 
     @Test
@@ -57,6 +59,7 @@ class DashboardViewModelTest {
             FakeDeviceRepository(liveSnapshots = listOf(first, second)),
         )
 
+        viewModel.start()
         advanceTimeBy(100)
 
         assertEquals(
@@ -82,6 +85,7 @@ class DashboardViewModelTest {
             FakeDeviceRepository(liveSnapshots = listOf(live)),
         )
 
+        viewModel.start()
         advanceUntilIdle()
 
         val content = viewModel.uiState.value as DashboardUiState.Content
@@ -96,6 +100,7 @@ class DashboardViewModelTest {
             FakeDeviceRepository(FakeDeviceRepository.emptyIdentity()),
         )
 
+        viewModel.start()
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -106,6 +111,7 @@ class DashboardViewModelTest {
     @Test
     fun `refresh reloads device data`() = runTest(dispatcher) {
         val viewModel = DashboardViewModel(FakeDeviceRepository())
+        viewModel.start()
         advanceUntilIdle()
 
         viewModel.refresh()
@@ -114,6 +120,30 @@ class DashboardViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state is DashboardUiState.Content)
         assertEquals(0.37f, (state as DashboardUiState.Content).live.cpuLoad.value)
+    }
+
+    @Test
+    fun `stopping monitoring cancels live sampling`() = runTest(dispatcher) {
+        val first = FakeDeviceRepository.sampleLiveMetrics()
+        val second = first.copy(cpuLoad = Metric.available(0.9f))
+        val viewModel = DashboardViewModel(
+            FakeDeviceRepository(liveSnapshots = listOf(first, second)),
+        )
+
+        viewModel.start()
+        advanceTimeBy(100)
+        assertEquals(
+            0.37f,
+            (viewModel.uiState.value as DashboardUiState.Content).live.cpuLoad.value,
+        )
+
+        viewModel.stop()
+        advanceTimeBy(2_000)
+
+        assertEquals(
+            0.37f,
+            (viewModel.uiState.value as DashboardUiState.Content).live.cpuLoad.value,
+        )
     }
 
     @Test
