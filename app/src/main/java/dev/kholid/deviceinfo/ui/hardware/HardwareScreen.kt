@@ -28,6 +28,7 @@ fun HardwareRoute(
     onMemoryClick: () -> Unit,
     onStorageClick: () -> Unit,
     onDisplayClick: () -> Unit,
+    onBatteryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -65,6 +66,11 @@ fun HardwareRoute(
             title = stringResource(R.string.hardware_display_title),
             subtitle = stringResource(R.string.hardware_display_subtitle),
             onClick = onDisplayClick,
+        )
+        HardwareEntry(
+            title = stringResource(R.string.hardware_battery_title),
+            subtitle = stringResource(R.string.hardware_battery_subtitle),
+            onClick = onBatteryClick,
         )
     }
 }

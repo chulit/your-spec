@@ -1,5 +1,8 @@
 package dev.kholid.deviceinfo.domain.repository
 
+import dev.kholid.deviceinfo.domain.model.BatteryDetail
+import dev.kholid.deviceinfo.domain.model.BatterySample
+import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
@@ -23,4 +26,8 @@ interface DeviceRepository {
     fun storageDetail(): Flow<StorageDetail>
 
     fun displayDetail(): Flow<DisplayDetail>
+
+    fun batteryDetail(): Flow<BatteryDetail>
+
+    fun batteryHistory(range: BatteryTimeRange): Flow<List<BatterySample>>
 }

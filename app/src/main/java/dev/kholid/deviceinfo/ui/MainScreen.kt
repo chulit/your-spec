@@ -19,6 +19,7 @@ import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
 import dev.kholid.deviceinfo.ui.dashboard.DashboardRoute
+import dev.kholid.deviceinfo.ui.hardware.BatteryRoute
 import dev.kholid.deviceinfo.ui.hardware.CpuRoute
 import dev.kholid.deviceinfo.ui.hardware.DisplayRoute
 import dev.kholid.deviceinfo.ui.hardware.GpuRoute
@@ -76,6 +77,7 @@ fun MainScreen(
                     onMemoryClick = { navController.navigate("hardware/memory") },
                     onStorageClick = { navController.navigate("hardware/storage") },
                     onDisplayClick = { navController.navigate("hardware/display") },
+                    onBatteryClick = { navController.navigate("hardware/battery") },
                 )
             }
             composable("hardware/cpu") {
@@ -104,6 +106,12 @@ fun MainScreen(
             }
             composable("hardware/display") {
                 DisplayRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("hardware/battery") {
+                BatteryRoute(
                     repository = repository,
                     onBack = { navController.popBackStack() },
                 )

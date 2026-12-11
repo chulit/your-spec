@@ -62,6 +62,23 @@
     <string name="hardware_storage_subtitle">Volume, filesystem, kapasitas</string>
     <string name="hardware_display_title">Layar</string>
     <string name="hardware_display_subtitle">Resolusi, refresh rate, HDR, cutout</string>
+    <string name="hardware_battery_title">Baterai</string>
+    <string name="hardware_battery_subtitle">Level, suhu, kapasitas, histori</string>
+
+    <string name="battery_title">Baterai</string>
+    <string name="battery_status_title">Status &amp; kesehatan</string>
+    <string name="battery_level">Level</string>
+    <string name="battery_temp">Suhu</string>
+    <string name="battery_voltage">Tegangan</string>
+    <string name="battery_current">Arus</string>
+    <string name="battery_state">Status</string>
+    <string name="battery_health">Kesehatan</string>
+    <string name="battery_tech">Teknologi</string>
+    <string name="battery_design_cap">Kapasitas desain</string>
+    <string name="battery_measured_cap">Kapasitas terukur</string>
+    <string name="battery_cycles">Siklus pengisian</string>
+    <string name="battery_history_title">Histori baterai</string>
+    <string name="battery_history_empty">Belum ada data histori untuk rentang ini</string>
 
     <string name="memory_title">Memori</string>
     <string name="memory_ram_title">Penggunaan RAM</string>

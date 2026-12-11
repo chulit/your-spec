@@ -16,6 +16,8 @@ import android.os.storage.StorageManager
 import android.util.DisplayMetrics
 import android.view.Display
 import dev.kholid.deviceinfo.data.SystemPropertyReader
+import dev.kholid.deviceinfo.data.local.BatterySampleStore
+import dev.kholid.deviceinfo.data.local.SqliteBatterySampleStore
 import dev.kholid.deviceinfo.data.system.CpuPolicyReading
 import dev.kholid.deviceinfo.data.system.CpuTimes
 import dev.kholid.deviceinfo.data.system.GlInfo
@@ -23,6 +25,7 @@ import dev.kholid.deviceinfo.data.system.formatVulkanVersion
 import dev.kholid.deviceinfo.data.system.highestSupportedVulkanVersion
 import dev.kholid.deviceinfo.data.system.parseFrequencyKHz
 import dev.kholid.deviceinfo.data.system.parsePerCoreCpuTimes
+import dev.kholid.deviceinfo.data.system.parsePowerSupplySysfs
 import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
 import dev.kholid.deviceinfo.data.system.parseRelatedCpus
 import dev.kholid.deviceinfo.data.system.RawDisplay
@@ -35,6 +38,9 @@ import dev.kholid.deviceinfo.data.system.parseCpuTimes
 import dev.kholid.deviceinfo.data.system.parseProcMemInfo
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
+import dev.kholid.deviceinfo.domain.model.BatteryDetail
+import dev.kholid.deviceinfo.domain.model.BatterySample
+import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.CpuCluster
 import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
@@ -95,6 +101,8 @@ class AndroidDeviceRepository(
             version,
         )
     },
+    private val batteryStore: BatterySampleStore = SqliteBatterySampleStore(context),
+    private val wallClockMillis: () -> Long = System::currentTimeMillis,
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flow {
@@ -158,6 +166,41 @@ class AndroidDeviceRepository(
     override fun displayDetail(): Flow<DisplayDetail> = flow {
         emit(displaySnapshot())
     }.flowOn(ioDispatcher)
+
+    override fun batteryDetail(): Flow<BatteryDetail> = flow {
+        var lastPersistedAt = 0L
+        var nextSampleAt = elapsedRealtime()
+        while (currentCoroutineContext().isActive) {
+            val detail = batterySnapshot()
+            emit(detail)
+            val nowWall = wallClockMillis()
+            if (nowWall - lastPersistedAt >= 60_000L) {
+                val lvl = detail.levelPercent.value
+                val temp = detail.temperatureC.value
+                if (lvl != null && temp != null) {
+                    runCatching {
+                        batteryStore.insert(
+                            BatterySample(
+                                timestampMs = nowWall,
+                                levelPercent = lvl,
+                                temperatureC = temp,
+                                currentUa = detail.currentUa.value ?: 0,
+                            ),
+                        )
+                        batteryStore.deleteOlderThan(nowWall - BatteryTimeRange.SEVEN_DAYS.durationMs)
+                    }
+                    lastPersistedAt = nowWall
+                }
+            }
+            nextSampleAt += sampleIntervalMillis
+            delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
+        }
+    }.flowOn(ioDispatcher)
+
+    override fun batteryHistory(range: BatteryTimeRange): Flow<List<BatterySample>> {
+        val sinceMs = wallClockMillis() - range.durationMs
+        return batteryStore.observeSince(sinceMs).flowOn(ioDispatcher)
+    }
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()
@@ -407,6 +450,72 @@ class AndroidDeviceRepository(
         }
 
         return BatteryReading(level = level, temperatureC = temperature)
+    }
+
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    private fun batterySnapshot(): BatteryDetail {
+        val intent = runCatching {
+            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        }.getOrNull()
+        val bm = context.getSystemService(BatteryManager::class.java)
+        val sysfs = parsePowerSupplySysfs(sysfsReadFile)
+
+        val levelFromIntent = intent?.let {
+            val l = it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val s = it.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (l >= 0 && s > 0) (l * 100f / s).toInt() else null
+        }
+        val levelFromBm = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            ?.takeIf { it in 0..100 }
+        val level = (levelFromIntent ?: levelFromBm)?.let { Metric.available(it) } ?: Metric.missing()
+
+        val tempIntent = intent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+            ?.takeIf { it > 0 }?.div(10f)
+        val temp = (tempIntent ?: sysfs.temperatureC).toMetric()
+
+        val voltageIntent = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)?.takeIf { it > 0 }
+        val voltage = (voltageIntent ?: sysfs.voltageMv)?.let { Metric.available(it) } ?: Metric.missing()
+
+        val currentBm = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+            ?.takeIf { it != Int.MIN_VALUE && it != 0 }
+        val current = (currentBm ?: sysfs.currentUa)?.let { Metric.available(it) } ?: Metric.missing()
+
+        val statusLabel = when (intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)) {
+            BatteryManager.BATTERY_STATUS_CHARGING -> "Mengisi daya"
+            BatteryManager.BATTERY_STATUS_DISCHARGING -> "Menggunakan baterai"
+            BatteryManager.BATTERY_STATUS_FULL -> "Penuh"
+            BatteryManager.BATTERY_STATUS_NOT_CHARGING -> "Tidak mengisi"
+            else -> null
+        }
+        val healthLabel = when (intent?.getIntExtra(BatteryManager.EXTRA_HEALTH, -1)) {
+            BatteryManager.BATTERY_HEALTH_GOOD -> "Baik"
+            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Terlalu panas"
+            BatteryManager.BATTERY_HEALTH_DEAD -> "Rusak"
+            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Tegangan berlebih"
+            BatteryManager.BATTERY_HEALTH_COLD -> "Terlalu dingin"
+            else -> null
+        }
+        val tech = intent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)?.takeIf { it.isNotBlank() }
+
+        val cycleFromIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            intent?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1)?.takeIf { it >= 0 }
+        } else {
+            null
+        }
+        val cycleCount = cycleFromIntent ?: sysfs.cycleCount
+
+        return BatteryDetail(
+            levelPercent = level,
+            temperatureC = temp,
+            voltageMv = voltage,
+            currentUa = current,
+            status = statusLabel.toMetric(),
+            health = healthLabel.toMetric(),
+            technology = tech.toMetric(),
+            designCapacityMah = sysfs.designCapacityMah?.let { Metric.available(it) } ?: Metric.missing(),
+            measuredCapacityMah = sysfs.measuredCapacityMah?.let { Metric.available(it) } ?: Metric.missing(),
+            cycleCount = cycleCount?.let { Metric.available(it) } ?: Metric.missing(),
+        )
     }
 
     private inline fun <T> readMetric(crossinline block: () -> T?): Metric<T> = try {

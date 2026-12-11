@@ -1,5 +1,8 @@
 package dev.kholid.deviceinfo.data.fake
 
+import dev.kholid.deviceinfo.domain.model.BatteryDetail
+import dev.kholid.deviceinfo.domain.model.BatterySample
+import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.CpuCluster
 import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
@@ -31,6 +34,8 @@ class FakeDeviceRepository(
     private val memoryDetail: MemoryDetail = sampleMemoryDetail(),
     private val storageDetail: StorageDetail = sampleStorageDetail(),
     private val displayDetail: DisplayDetail = sampleDisplayDetail(),
+    private val batteryDetail: BatteryDetail = sampleBatteryDetail(),
+    private val batterySamples: List<BatterySample> = sampleBatteryHistory(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -44,6 +49,14 @@ class FakeDeviceRepository(
     override fun storageDetail(): Flow<StorageDetail> = flowOf(storageDetail)
 
     override fun displayDetail(): Flow<DisplayDetail> = flowOf(displayDetail)
+
+    override fun batteryDetail(): Flow<BatteryDetail> = flowOf(batteryDetail)
+
+    override fun batteryHistory(range: BatteryTimeRange): Flow<List<BatterySample>> {
+        val now = batterySamples.maxOfOrNull { it.timestampMs } ?: 0L
+        val since = now - range.durationMs
+        return flowOf(batterySamples.filter { it.timestampMs >= since })
+    }
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -210,5 +223,28 @@ class FakeDeviceRepository(
             hasCutout = true,
             cutoutSummary = Metric.available("1 area (atas tengah)"),
         )
+
+        fun sampleBatteryDetail(): BatteryDetail = BatteryDetail(
+            levelPercent = Metric.available(82),
+            temperatureC = Metric.available(34.5f),
+            voltageMv = Metric.available(4120),
+            currentUa = Metric.available(-380_000),
+            status = Metric.available("Mengisi daya"),
+            health = Metric.available("Baik"),
+            technology = Metric.available("Li-ion"),
+            designCapacityMah = Metric.available(5000),
+            measuredCapacityMah = Metric.available(4720),
+            cycleCount = Metric.available(120),
+        )
+
+        fun sampleBatteryHistory(): List<BatterySample> {
+            val now = 1_700_000_000_000L
+            return listOf(
+                BatterySample(now - 3L * 24 * 3600_000L, 45, 31.0f, -250_000),
+                BatterySample(now - 12L * 3600_000L, 68, 33.2f, -310_000),
+                BatterySample(now - 30L * 60_000L, 78, 34.0f, -360_000),
+                BatterySample(now, 82, 34.5f, -380_000),
+            )
+        }
     }
 }
