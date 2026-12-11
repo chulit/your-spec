@@ -2,6 +2,7 @@ package dev.kholid.deviceinfo.ui.dashboard
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -226,19 +228,30 @@ private fun IdentityCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
         ),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            MetricRow(stringResource(R.string.label_manufacturer), identity.manufacturer)
-            MetricRow(stringResource(R.string.label_model), identity.model)
-            MetricRow(stringResource(R.string.label_soc), identity.soc)
-            MetricRow(stringResource(R.string.label_android), identity.androidVersion)
-            MetricRow(stringResource(R.string.label_security_patch), identity.securityPatch)
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
             ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = identity.manufacturer.value ?: statusText(identity.manufacturer.status),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    )
+                    Text(
+                        text = identity.model.value ?: statusText(identity.model.status),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
                 TextButton(
                     onClick = {
                         val summary = listOfNotNull(
@@ -260,10 +273,43 @@ private fun IdentityCard(
                         } else {
                             stringResource(R.string.action_copy_summary)
                         },
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                identity.soc.value?.let { soc ->
+                    IdentityPill(label = soc)
+                }
+                identity.androidVersion.value?.let { ver ->
+                    IdentityPill(label = "Android $ver")
+                }
+                identity.securityPatch.value?.let { patch ->
+                    IdentityPill(label = "Patch $patch")
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun IdentityPill(label: String) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }
 

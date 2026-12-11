@@ -199,6 +199,13 @@
     <string name="settings_update_downloading">Mengunduh APK…</string>
     <string name="settings_update_open_github">Buka halaman rilis GitHub</string>
 
+    <string name="hardware_group_compute">Komputasi &amp; Memori</string>
+    <string name="hardware_group_power_panel">Layar, Daya &amp; Sensor</string>
+    <string name="hardware_group_io">Optik &amp; Konektivitas</string>
+    <string name="tools_group_system">Sistem &amp; Penggunaan</string>
+    <string name="tools_group_network">Jaringan &amp; Lokasi</string>
+    <string name="tools_group_diagnostics">Diagnostik &amp; Audit</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>
