@@ -10,6 +10,8 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
 import android.os.BatteryManager
 import android.os.Build
@@ -32,12 +34,14 @@ import dev.kholid.deviceinfo.data.system.parsePerCoreCpuTimes
 import dev.kholid.deviceinfo.data.system.parsePowerSupplySysfs
 import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
 import dev.kholid.deviceinfo.data.system.parseRelatedCpus
+import dev.kholid.deviceinfo.data.system.RawCamera
 import dev.kholid.deviceinfo.data.system.RawDisplay
 import dev.kholid.deviceinfo.data.system.RawDisplayMode
 import dev.kholid.deviceinfo.data.system.RawSensor
 import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.cpuLoad
 import dev.kholid.deviceinfo.data.system.isThermalWarningActive
+import dev.kholid.deviceinfo.data.system.mapRawCamera
 import dev.kholid.deviceinfo.data.system.mapRawDisplay
 import dev.kholid.deviceinfo.data.system.mapRawSensor
 import dev.kholid.deviceinfo.data.system.mapRawStorageVolume
@@ -49,6 +53,7 @@ import dev.kholid.deviceinfo.data.system.readGpuSysfs
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
+import dev.kholid.deviceinfo.domain.model.CameraInfo
 import dev.kholid.deviceinfo.domain.model.CpuCluster
 import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
@@ -267,6 +272,49 @@ class AndroidDeviceRepository(
         sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
         awaitClose { sm.unregisterListener(listener) }
     }
+
+    override fun cameras(): Flow<List<CameraInfo>> = flow {
+        val cm = context.getSystemService(CameraManager::class.java)
+        val list = runCatching {
+            cm?.cameraIdList.orEmpty().map { id ->
+                val chars = cm?.getCameraCharacteristics(id)
+                val size = chars?.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
+                val apertures = chars?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
+                val focals = chars?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
+                val oisModes = chars?.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
+                val afModes = (chars?.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf())
+                    .toList()
+                    .mapNotNull { mode ->
+                        when (mode) {
+                            CameraCharacteristics.CONTROL_AF_MODE_OFF -> "Off"
+                            CameraCharacteristics.CONTROL_AF_MODE_AUTO -> "Auto"
+                            CameraCharacteristics.CONTROL_AF_MODE_MACRO -> "Macro"
+                            CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_VIDEO -> "Continuous Video"
+                            CameraCharacteristics.CONTROL_AF_MODE_CONTINUOUS_PICTURE -> "Continuous Picture"
+                            CameraCharacteristics.CONTROL_AF_MODE_EDOF -> "EDOF"
+                            else -> null
+                        }
+                    }
+                mapRawCamera(
+                    RawCamera(
+                        id = id,
+                        lensFacing = chars?.get(CameraCharacteristics.LENS_FACING),
+                        pixelWidth = size?.width,
+                        pixelHeight = size?.height,
+                        aperture = apertures?.firstOrNull(),
+                        focalLengthMm = focals?.firstOrNull(),
+                        maxZoom = chars?.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM),
+                        flashAvailable = chars?.get(CameraCharacteristics.FLASH_INFO_AVAILABLE),
+                        oisSupported = oisModes?.any {
+                            it == CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON
+                        },
+                        afModes = afModes,
+                    ),
+                )
+            }
+        }.getOrDefault(emptyList())
+        emit(list)
+    }.flowOn(ioDispatcher)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

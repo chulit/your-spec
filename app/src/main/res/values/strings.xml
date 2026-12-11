@@ -68,6 +68,22 @@
     <string name="hardware_thermal_subtitle">Status, headroom, zona suhu</string>
     <string name="hardware_sensors_title">Sensor</string>
     <string name="hardware_sensors_subtitle">Akselerometer, giroskop, cahaya, live</string>
+    <string name="hardware_camera_title">Kamera</string>
+    <string name="hardware_camera_subtitle">Resolusi, aperture, OIS, autofokus</string>
+
+    <string name="camera_title">Kamera</string>
+    <string name="camera_facing_back">Kamera belakang</string>
+    <string name="camera_facing_front">Kamera depan</string>
+    <string name="camera_facing_external">Kamera eksternal</string>
+    <string name="camera_facing_unknown">Kamera</string>
+    <string name="camera_megapixel">Resolusi sensor</string>
+    <string name="camera_resolution">Dimensi piksel</string>
+    <string name="camera_aperture">Aperture</string>
+    <string name="camera_focal">Panjang fokal</string>
+    <string name="camera_zoom">Zoom maksimum</string>
+    <string name="camera_ois">OIS</string>
+    <string name="camera_flash">Flash</string>
+    <string name="camera_af">Mode autofokus</string>
 
     <string name="sensors_title">Sensor</string>
     <string name="sensors_pause">Jeda</string>

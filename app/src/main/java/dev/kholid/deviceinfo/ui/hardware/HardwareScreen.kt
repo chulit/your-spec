@@ -33,6 +33,7 @@ fun HardwareRoute(
     onBatteryClick: () -> Unit,
     onThermalClick: () -> Unit,
     onSensorsClick: () -> Unit,
+    onCameraClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -86,6 +87,11 @@ fun HardwareRoute(
             title = stringResource(R.string.hardware_sensors_title),
             subtitle = stringResource(R.string.hardware_sensors_subtitle),
             onClick = onSensorsClick,
+        )
+        HardwareEntry(
+            title = stringResource(R.string.hardware_camera_title),
+            subtitle = stringResource(R.string.hardware_camera_subtitle),
+            onClick = onCameraClick,
         )
     }
 }

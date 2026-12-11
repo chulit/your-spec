@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Daftar kamera dan karakteristik terbaca dari `CameraManager`/`CameraCharacteristics`.
-- [ ] OIS/AF/flash/zoom dipetakan dengan benar.
-- [ ] Nilai yang tidak diekspos ditampilkan "tidak diketahui", bukan dikarang.
-- [ ] Layar aman saat tidak ada kamera atau izin ditolak.
-- [ ] Unit test memetakan karakteristik ke model.
+- [x] Daftar kamera dan karakteristik terbaca dari `CameraManager`/`CameraCharacteristics`.
+- [x] OIS/AF/flash/zoom dipetakan dengan benar.
+- [x] Nilai yang tidak diekspos ditampilkan "tidak diketahui", bukan dikarang.
+- [x] Layar aman saat tidak ada kamera atau izin ditolak.
+- [x] Unit test memetakan karakteristik ke model.

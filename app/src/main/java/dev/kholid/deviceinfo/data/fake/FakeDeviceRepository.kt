@@ -3,6 +3,8 @@ package dev.kholid.deviceinfo.data.fake
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
+import dev.kholid.deviceinfo.domain.model.CameraFacing
+import dev.kholid.deviceinfo.domain.model.CameraInfo
 import dev.kholid.deviceinfo.domain.model.CpuCluster
 import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
@@ -43,6 +45,7 @@ class FakeDeviceRepository(
     private val batterySamples: List<BatterySample> = sampleBatteryHistory(),
     private val thermalDetail: ThermalDetail = sampleThermalDetail(),
     private val sensorList: List<SensorInfo> = sampleSensors(),
+    private val cameraList: List<CameraInfo> = sampleCameras(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -72,6 +75,8 @@ class FakeDeviceRepository(
     override fun sensorReadings(type: Int): Flow<SensorReading> = flow {
         emit(SensorReading(type = type, values = listOf(0.12f, -0.04f, 9.81f), timestampNs = 1_000_000L))
     }
+
+    override fun cameras(): Flow<List<CameraInfo>> = flowOf(cameraList)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -276,6 +281,33 @@ class FakeDeviceRepository(
             SensorInfo("Accelerometer", "Bosch", 1, "Accelerometer", SensorCategory.MOTION, 78f, 0.01f, 0.2f),
             SensorInfo("Magnetometer", "AKM", 2, "Magnetic field", SensorCategory.POSITION, 4912f, 0.15f, 1.1f),
             SensorInfo("Light", "AMS", 5, "Light", SensorCategory.ENVIRONMENT, 40000f, 1f, 0.1f),
+        )
+
+        fun sampleCameras(): List<CameraInfo> = listOf(
+            CameraInfo(
+                id = "0",
+                facing = CameraFacing.BACK,
+                megapixel = Metric.available(50.1f),
+                resolutionPx = Metric.available("8160 × 6144"),
+                aperture = Metric.available(1.68f),
+                focalLengthMm = Metric.available(6.9f),
+                maxZoom = Metric.available(8.0f),
+                hasFlash = Metric.available(true),
+                hasOis = Metric.available(true),
+                afModes = Metric.available(listOf("Auto", "Continuous Picture")),
+            ),
+            CameraInfo(
+                id = "1",
+                facing = CameraFacing.FRONT,
+                megapixel = Metric.available(10.5f),
+                resolutionPx = Metric.available("3840 × 2736"),
+                aperture = Metric.available(2.2f),
+                focalLengthMm = Metric.available(2.7f),
+                maxZoom = Metric.available(2.0f),
+                hasFlash = Metric.available(false),
+                hasOis = Metric.available(false),
+                afModes = Metric.available(listOf("Auto")),
+            ),
         )
     }
 }
