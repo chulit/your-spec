@@ -40,7 +40,7 @@ class BenchmarkViewModelTest {
 
         assertFalse(vm.uiState.value.running)
         assertNotNull(vm.uiState.value.totalScore)
-        assertEquals(3270, vm.uiState.value.totalScore)
+        assertEquals(7320, vm.uiState.value.totalScore)
 
         vm.startBenchmark()
         advanceTimeBy(10L)

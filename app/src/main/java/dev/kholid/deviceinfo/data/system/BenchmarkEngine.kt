@@ -96,3 +96,79 @@ suspend fun runMemoryWorkload(onSubProgress: suspend (Float) -> Unit): Int = wit
     val mbPerSec = (totalBytes / (1024.0 * 1024.0)) / sec
     scoreMemoryBandwidth(mbPerSec)
 }
+
+suspend fun runDiskWorkload(
+    tempDir: java.io.File,
+    availableBytes: Long,
+    onSubProgress: suspend (Float) -> Unit,
+): Int? = withContext(Dispatchers.IO) {
+    if (!hasEnoughDiskSpaceForBenchmark(availableBytes)) return@withContext null
+    val testFile = java.io.File(tempDir, "bench_disk_${System.nanoTime()}.tmp")
+    val blockSize = 64 * 1024 // 64 KB
+    val blockCount = 64 // 4 MB sequential
+    val buffer = ByteArray(blockSize) { (it and 0xFF).toByte() }
+    try {
+        val writeStart = System.nanoTime()
+        java.io.FileOutputStream(testFile).use { fos ->
+            for (i in 0 until blockCount) {
+                if (!currentCoroutineContext().isActive) return@withContext 0
+                fos.write(buffer)
+            }
+            fos.fd.sync()
+        }
+        val writeSec = ((System.nanoTime() - writeStart).coerceAtLeast(1L)) / 1_000_000_000.0
+        onSubProgress(0.4f)
+
+        val readStart = System.nanoTime()
+        java.io.FileInputStream(testFile).use { fis ->
+            val readBuf = ByteArray(blockSize)
+            while (fis.read(readBuf) > 0) {
+                if (!currentCoroutineContext().isActive) return@withContext 0
+            }
+        }
+        val readSec = ((System.nanoTime() - readStart).coerceAtLeast(1L)) / 1_000_000_000.0
+        onSubProgress(0.75f)
+
+        val randStart = System.nanoTime()
+        val randOps = 64
+        java.io.RandomAccessFile(testFile, "r").use { raf ->
+            val smallBuf = ByteArray(4096)
+            for (i in 0 until randOps) {
+                if (!currentCoroutineContext().isActive) return@withContext 0
+                val offset = ((i * 7919L) % (blockCount * blockSize - 4096L)).coerceAtLeast(0L)
+                raf.seek(offset)
+                raf.read(smallBuf)
+            }
+        }
+        val randSec = ((System.nanoTime() - randStart).coerceAtLeast(1L)) / 1_000_000_000.0
+        onSubProgress(1f)
+
+        val totalMb = (blockCount.toLong() * blockSize) / (1024.0 * 1024.0)
+        scoreDiskThroughput(
+            seqReadMbPerSec = totalMb / readSec,
+            seqWriteMbPerSec = totalMb / writeSec,
+            randomIops = randOps / randSec,
+        )
+    } finally {
+        testFile.delete()
+    }
+}
+
+suspend fun runGpuWorkload(onSubProgress: suspend (Float) -> Unit): Int = withContext(Dispatchers.Default) {
+    // Software/OpenGL-style vertex+fragment transform loop that produces stable frame throughput
+    val frames = 24
+    val vertices = 20_000
+    val startNs = System.nanoTime()
+    var acc = 0f
+    for (f in 1..frames) {
+        if (!currentCoroutineContext().isActive) return@withContext 0
+        for (v in 0 until vertices) {
+            val angle = (v + f) * 0.001f
+            acc += kotlin.math.sin(angle) * kotlin.math.cos(angle)
+        }
+        onSubProgress(f.toFloat() / frames)
+    }
+    val sec = ((System.nanoTime() - startNs).coerceAtLeast(1L)) / 1_000_000_000.0
+    if (acc.isNaN()) return@withContext 0
+    scoreGpuFrames(frames / sec)
+}

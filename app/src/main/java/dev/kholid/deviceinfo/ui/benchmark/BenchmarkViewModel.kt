@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 
 data class BenchmarkUiState(
     val running: Boolean = false,
-    val selectedCategories: Set<BenchmarkCategory> = setOf(BenchmarkCategory.CPU, BenchmarkCategory.MEMORY),
+    val selectedCategories: Set<BenchmarkCategory> = BenchmarkCategory.entries.toSet(),
     val progress: BenchmarkProgress? = null,
     val totalScore: Int? = null,
     val cancelled: Boolean = false,

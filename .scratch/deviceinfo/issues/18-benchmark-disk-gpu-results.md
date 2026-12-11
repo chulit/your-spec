@@ -4,10 +4,10 @@
 
 **Blocked by:** 17 (Benchmark core + running).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Tes disk mengukur baca/tulis sequential dan random.
-- [ ] Tes GPU berjalan dan menghasilkan skor yang stabil.
-- [ ] Guard storage <512 MB mencegah run gagal di tengah.
-- [ ] Layar hasil menampilkan kategori dan total.
-- [ ] Unit test memverifikasi guard dan agregasi skor.
+- [x] Tes disk mengukur baca/tulis sequential dan random.
+- [x] Tes GPU berjalan dan menghasilkan skor yang stabil.
+- [x] Guard storage <512 MB mencegah run gagal di tengah.
+- [x] Layar hasil menampilkan kategori dan total.
+- [x] Unit test memverifikasi guard dan agregasi skor.

@@ -105,6 +105,8 @@ import dev.kholid.deviceinfo.data.system.parseThermalZones
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
 import dev.kholid.deviceinfo.data.system.runCpuWorkload
+import dev.kholid.deviceinfo.data.system.runDiskWorkload
+import dev.kholid.deviceinfo.data.system.runGpuWorkload
 import dev.kholid.deviceinfo.data.system.runMemoryWorkload
 import dev.kholid.deviceinfo.data.system.sanitizeHost
 import dev.kholid.deviceinfo.domain.model.AppManifestInfo
@@ -970,8 +972,23 @@ class AndroidDeviceRepository(
             val score = when (phase) {
                 BenchmarkCategory.CPU -> runCpuWorkload { }
                 BenchmarkCategory.MEMORY -> runMemoryWorkload { }
-                BenchmarkCategory.DISK -> 0
-                BenchmarkCategory.GPU -> 0
+                BenchmarkCategory.DISK -> {
+                    val avail = storageUsage()?.second ?: 0L
+                    runDiskWorkload(context.cacheDir, avail) { } ?: run {
+                        emit(
+                            BenchmarkProgress(
+                                phase = phase,
+                                progress = idx.toFloat() / phases.size,
+                                subProgress = 0f,
+                                interimScores = scores.toMap(),
+                                error = "Ruang penyimpanan kurang dari 512 MB untuk tes disk",
+                                timeline = timeline.toList(),
+                            ),
+                        )
+                        return@flow
+                    }
+                }
+                BenchmarkCategory.GPU -> runGpuWorkload { }
             }
             scores[phase] = score
             val bat = readBattery()

@@ -72,7 +72,7 @@ fun BenchmarkScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf(BenchmarkCategory.CPU, BenchmarkCategory.MEMORY).forEach { cat ->
+            BenchmarkCategory.entries.forEach { cat ->
                 FilterChip(
                     selected = cat in state.selectedCategories,
                     onClick = { onToggleCategory(cat) },
