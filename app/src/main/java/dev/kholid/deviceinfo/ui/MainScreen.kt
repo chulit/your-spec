@@ -1,0 +1,78 @@
+package dev.kholid.deviceinfo.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import dev.kholid.deviceinfo.R
+import dev.kholid.deviceinfo.domain.repository.DeviceRepository
+import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
+import dev.kholid.deviceinfo.ui.dashboard.DashboardRoute
+import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
+
+@Composable
+fun MainScreen(
+    repository: DeviceRepository,
+    modifier: Modifier = Modifier,
+) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    Scaffold(
+        modifier = modifier,
+        bottomBar = {
+            NavigationBar {
+                TopLevelDestination.entries.forEach { destination ->
+                    NavigationBarItem(
+                        selected = currentRoute == destination.route,
+                        onClick = {
+                            navController.navigate(destination.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(destination.icon, contentDescription = null) },
+                        label = { Text(stringResource(destination.labelRes)) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = TopLevelDestination.DASHBOARD.route,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            composable(TopLevelDestination.DASHBOARD.route) {
+                DashboardRoute(repository = repository)
+            }
+            composable(TopLevelDestination.HARDWARE.route) {
+                PlaceholderScreen(R.string.hardware_title, R.string.hardware_body)
+            }
+            composable(TopLevelDestination.TOOLS.route) {
+                PlaceholderScreen(R.string.tools_title, R.string.tools_body)
+            }
+            composable(TopLevelDestination.BENCHMARK.route) {
+                PlaceholderScreen(R.string.benchmark_title, R.string.benchmark_body)
+            }
+            composable(TopLevelDestination.SETTINGS.route) {
+                PlaceholderScreen(R.string.settings_title, R.string.settings_body)
+            }
+        }
+    }
+}

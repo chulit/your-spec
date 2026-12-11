@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Device Info</string>
+
+    <string name="tab_dashboard">Dashboard</string>
+    <string name="tab_hardware">Hardware</string>
+    <string name="tab_tools">Tools</string>
+    <string name="tab_benchmark">Benchmark</string>
+    <string name="tab_settings">Pengaturan</string>
+
+    <string name="dashboard_title">Ringkasan Perangkat</string>
+    <string name="label_manufacturer">Produsen</string>
+    <string name="label_model">Model</string>
+    <string name="label_soc">SoC</string>
+    <string name="label_android">Android</string>
+    <string name="label_security_patch">Patch keamanan</string>
+
+    <string name="status_loading">Memuat data perangkat…</string>
+    <string name="status_unavailable">Tidak tersedia</string>
+    <string name="status_permission_required">Izin diperlukan</string>
+    <string name="status_privilege_required">Butuh Shizuku atau root</string>
+    <string name="dashboard_unavailable">Data perangkat tidak dapat dibaca di perangkat ini.</string>
+    <string name="action_retry">Muat ulang</string>
+
+    <string name="hardware_title">Hardware</string>
+    <string name="hardware_body">CPU, GPU, memori, storage, layar, baterai, thermal, sensor, kamera, konektivitas, dan USB akan tampil di sini.</string>
+    <string name="tools_title">Tools</string>
+    <string name="tools_body">Task manager, wakelock, screen time, network tools, permissions explorer, dan diagnostik akan tersedia di sini.</string>
+    <string name="benchmark_title">Benchmark</string>
+    <string name="benchmark_body">Benchmark CPU, memori, disk, dan GPU beserta histori dan timeline akan tersedia di sini.</string>
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_body">Tema Material You, satuan, interval sampling, serta status izin dan privilege akan diatur di sini.</string>
+</resources>
