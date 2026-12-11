@@ -125,6 +125,12 @@
     <string name="permissions_granted">Diizinkan</string>
     <string name="permissions_denied">Ditolak</string>
 
+    <string name="usage_range_today">Hari ini</string>
+    <string name="usage_range_7d">7 Hari</string>
+    <string name="usage_range_30d">30 Hari</string>
+    <string name="usage_access_guide">Aktifkan izin Usage Access di Pengaturan agar aplikasi dapat membaca statistik pemakaian layar dan data.</string>
+    <string name="usage_access_open">Buka Pengaturan Usage Access</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

@@ -1,6 +1,8 @@
 package dev.kholid.deviceinfo.domain.repository
 
+import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
+import dev.kholid.deviceinfo.domain.model.AppUsage
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
@@ -12,11 +14,13 @@ import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
+import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.SensorInfo
 import dev.kholid.deviceinfo.domain.model.SensorReading
 import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
+import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import kotlinx.coroutines.flow.Flow
 
 interface DeviceRepository {
@@ -51,4 +55,8 @@ interface DeviceRepository {
     fun usbDevices(): Flow<List<UsbDeviceInfo>>
 
     fun permissionsAudit(): Flow<List<AppPermissions>>
+
+    fun screenTime(range: UsageTimeRange): Flow<Metric<List<AppUsage>>>
+
+    fun networkUsage(range: UsageTimeRange): Flow<Metric<List<AppNetworkUsage>>>
 }

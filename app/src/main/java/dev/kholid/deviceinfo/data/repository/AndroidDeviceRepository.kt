@@ -3,6 +3,10 @@ package dev.kholid.deviceinfo.data.repository
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.app.AppOpsManager
+import android.app.usage.NetworkStats
+import android.app.usage.NetworkStatsManager
+import android.app.usage.UsageStatsManager
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
@@ -28,6 +32,7 @@ import android.nfc.NfcAdapter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
 import android.os.storage.StorageManager
@@ -37,8 +42,16 @@ import android.util.DisplayMetrics
 import android.view.Display
 import androidx.core.content.ContextCompat
 import dev.kholid.deviceinfo.data.SystemPropertyReader
+import dev.kholid.deviceinfo.data.local.AppUsageStore
 import dev.kholid.deviceinfo.data.local.BatterySampleStore
+import dev.kholid.deviceinfo.data.local.DailyAppUsageRecord
+import dev.kholid.deviceinfo.data.local.SqliteAppUsageStore
 import dev.kholid.deviceinfo.data.local.SqliteBatterySampleStore
+import dev.kholid.deviceinfo.data.system.RawAppUsage
+import dev.kholid.deviceinfo.data.system.RawNetworkBucket
+import dev.kholid.deviceinfo.data.system.aggregateAppUsage
+import dev.kholid.deviceinfo.data.system.aggregateNetworkUsage
+import dev.kholid.deviceinfo.data.system.usageWindowMillis
 import dev.kholid.deviceinfo.data.system.CpuPolicyReading
 import dev.kholid.deviceinfo.data.system.CpuTimes
 import dev.kholid.deviceinfo.data.system.GlInfo
@@ -70,7 +83,9 @@ import dev.kholid.deviceinfo.data.system.parseProcMemInfo
 import dev.kholid.deviceinfo.data.system.parseThermalZones
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
+import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
+import dev.kholid.deviceinfo.domain.model.AppUsage
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
@@ -95,9 +110,13 @@ import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
+import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -145,6 +164,7 @@ class AndroidDeviceRepository(
     },
     private val batteryStore: BatterySampleStore = SqliteBatterySampleStore(context),
     private val wallClockMillis: () -> Long = System::currentTimeMillis,
+    private val usageStore: AppUsageStore = SqliteAppUsageStore(context),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flow {
@@ -481,6 +501,81 @@ class AndroidDeviceRepository(
         }.sortedBy { it.appName.lowercase() }
         emit(mapped)
     }.flowOn(ioDispatcher)
+
+    override fun screenTime(range: UsageTimeRange): Flow<Metric<List<AppUsage>>> = flow {
+        if (!hasUsageAccess()) {
+            emit(Metric.missing(DataStatus.PermissionRequired))
+            return@flow
+        }
+        val usm = context.getSystemService(UsageStatsManager::class.java)
+        val pm = context.packageManager
+        val (startMs, endMs) = usageWindowMillis(wallClockMillis(), range)
+        val stats = runCatching {
+            usm?.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startMs, endMs).orEmpty()
+        }.getOrDefault(emptyList())
+        val raw = stats.map { stat ->
+            val label = runCatching {
+                pm.getApplicationInfo(stat.packageName, 0).loadLabel(pm).toString()
+            }.getOrDefault(stat.packageName)
+            RawAppUsage(
+                packageName = stat.packageName,
+                appName = label,
+                foregroundTimeMs = stat.totalTimeInForeground,
+            )
+        }
+        val aggregated = aggregateAppUsage(raw)
+        val dateKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(endMs))
+        runCatching {
+            usageStore.upsertAll(
+                aggregated.map {
+                    DailyAppUsageRecord(dateKey, it.packageName, it.appName, it.foregroundTimeMs)
+                },
+            )
+        }
+        emit(Metric.available(aggregated))
+    }.flowOn(ioDispatcher)
+
+    @Suppress("DEPRECATION")
+    override fun networkUsage(range: UsageTimeRange): Flow<Metric<List<AppNetworkUsage>>> = flow {
+        if (!hasUsageAccess()) {
+            emit(Metric.missing(DataStatus.PermissionRequired))
+            return@flow
+        }
+        val nsm = context.getSystemService(NetworkStatsManager::class.java)
+        val pm = context.packageManager
+        val (startMs, endMs) = usageWindowMillis(wallClockMillis(), range)
+        val buckets = mutableListOf<RawNetworkBucket>()
+        listOf(
+            android.net.ConnectivityManager.TYPE_WIFI,
+            android.net.ConnectivityManager.TYPE_MOBILE,
+        ).forEach { netType ->
+            runCatching {
+                val stats = nsm?.querySummary(netType, null, startMs, endMs) ?: return@runCatching
+                val bucket = NetworkStats.Bucket()
+                while (stats.hasNextBucket()) {
+                    stats.getNextBucket(bucket)
+                    val pkg = pm.getPackagesForUid(bucket.uid)?.firstOrNull() ?: "uid:${bucket.uid}"
+                    val label = runCatching {
+                        pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString()
+                    }.getOrDefault(pkg)
+                    buckets.add(RawNetworkBucket(pkg, label, bucket.rxBytes, bucket.txBytes))
+                }
+                stats.close()
+            }
+        }
+        emit(Metric.available(aggregateNetworkUsage(buckets)))
+    }.flowOn(ioDispatcher)
+
+    @Suppress("DEPRECATION")
+    private fun hasUsageAccess(): Boolean = runCatching {
+        val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName,
+        )
+        mode == AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

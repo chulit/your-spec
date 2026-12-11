@@ -31,7 +31,9 @@ import dev.kholid.deviceinfo.ui.hardware.SensorsRoute
 import dev.kholid.deviceinfo.ui.hardware.StorageRoute
 import dev.kholid.deviceinfo.ui.hardware.ThermalRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
+import dev.kholid.deviceinfo.ui.tools.NetworkUsageRoute
 import dev.kholid.deviceinfo.ui.tools.PermissionsExplorerRoute
+import dev.kholid.deviceinfo.ui.tools.ScreenTimeRoute
 import dev.kholid.deviceinfo.ui.tools.ToolEntry
 import dev.kholid.deviceinfo.ui.tools.ToolsRoute
 
@@ -164,8 +166,24 @@ fun MainScreen(
                     onBack = { navController.popBackStack() },
                 )
             }
+            composable(ToolEntry.SCREEN_TIME.route) {
+                ScreenTimeRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ToolEntry.NETWORK_USAGE.route) {
+                NetworkUsageRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             ToolEntry.entries
-                .filter { it != ToolEntry.PERMISSIONS_EXPLORER }
+                .filter {
+                    it != ToolEntry.PERMISSIONS_EXPLORER &&
+                        it != ToolEntry.SCREEN_TIME &&
+                        it != ToolEntry.NETWORK_USAGE
+                }
                 .forEach { entry ->
                     composable(entry.route) {
                         PlaceholderScreen(entry.titleRes, entry.subtitleRes)

@@ -1,6 +1,8 @@
 package dev.kholid.deviceinfo.data.fake
 
+import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
+import dev.kholid.deviceinfo.domain.model.AppUsage
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
@@ -30,6 +32,7 @@ import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.ThermalZone
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
+import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.delay
@@ -54,6 +57,8 @@ class FakeDeviceRepository(
     private val connectivityInfo: ConnectivityInfo = sampleConnectivity(),
     private val usbDeviceList: List<UsbDeviceInfo> = sampleUsbDevices(),
     private val appPermissionsList: List<AppPermissions> = sampleAppPermissions(),
+    private val appUsageList: Metric<List<AppUsage>> = Metric.available(sampleAppUsage()),
+    private val appNetworkUsageList: Metric<List<AppNetworkUsage>> = Metric.available(sampleNetworkUsage()),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -91,6 +96,16 @@ class FakeDeviceRepository(
     override fun usbDevices(): Flow<List<UsbDeviceInfo>> = flowOf(usbDeviceList)
 
     override fun permissionsAudit(): Flow<List<AppPermissions>> = flowOf(appPermissionsList)
+
+    override fun screenTime(range: UsageTimeRange): Flow<Metric<List<AppUsage>>> =
+        flowOf(appUsageList.map { list -> list.map { it.copy(foregroundTimeMs = it.foregroundTimeMs * range.days) } })
+
+    override fun networkUsage(range: UsageTimeRange): Flow<Metric<List<AppNetworkUsage>>> =
+        flowOf(
+            appNetworkUsageList.map { list ->
+                list.map { it.copy(rxBytes = it.rxBytes * range.days, txBytes = it.txBytes * range.days) }
+            },
+        )
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -371,6 +386,16 @@ class FakeDeviceRepository(
                     GrantedPermission("android.permission.CAMERA", PermissionCategory.CAMERA_MIC, true),
                 ),
             ),
+        )
+
+        fun sampleAppUsage(): List<AppUsage> = listOf(
+            AppUsage("dev.kholid.deviceinfo", "DeviceInfo", 45 * 60_000L),
+            AppUsage("com.android.chrome", "Chrome", 30 * 60_000L),
+        )
+
+        fun sampleNetworkUsage(): List<AppNetworkUsage> = listOf(
+            AppNetworkUsage("com.android.chrome", "Chrome", 120_000_000L, 18_000_000L),
+            AppNetworkUsage("dev.kholid.deviceinfo", "DeviceInfo", 0L, 0L),
         )
     }
 }

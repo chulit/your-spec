@@ -4,10 +4,10 @@
 
 **Blocked by:** 11 (Tools hub + Permissions Explorer).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Alur izin Usage Access terdeteksi dan panduan ditampilkan bila belum aktif.
-- [ ] Screen time per aplikasi benar untuk rentang yang dipilih.
-- [ ] Network usage per aplikasi benar untuk rentang yang dipilih.
-- [ ] Ringkasan harian tersimpan di Room dan tidak menggandakan data.
-- [ ] Unit test memetakan data usage ke model dan rentang.
+- [x] Alur izin Usage Access terdeteksi dan panduan ditampilkan bila belum aktif.
+- [x] Screen time per aplikasi benar untuk rentang yang dipilih.
+- [x] Network usage per aplikasi benar untuk rentang yang dipilih.
+- [x] Ringkasan harian tersimpan di Room dan tidak menggandakan data.
+- [x] Unit test memetakan data usage ke model dan rentang.
