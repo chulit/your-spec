@@ -1,26 +1,39 @@
 package dev.kholid.deviceinfo.data.repository
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.ConsumerIrManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.biometrics.BiometricManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
+import android.hardware.usb.UsbManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
+import android.nfc.NfcAdapter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import android.os.storage.StorageManager
+import android.telephony.TelephonyManager
+import android.telephony.euicc.EuiccManager
 import android.util.DisplayMetrics
 import android.view.Display
+import androidx.core.content.ContextCompat
 import dev.kholid.deviceinfo.data.SystemPropertyReader
 import dev.kholid.deviceinfo.data.local.BatterySampleStore
 import dev.kholid.deviceinfo.data.local.SqliteBatterySampleStore
@@ -35,16 +48,20 @@ import dev.kholid.deviceinfo.data.system.parsePowerSupplySysfs
 import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
 import dev.kholid.deviceinfo.data.system.parseRelatedCpus
 import dev.kholid.deviceinfo.data.system.RawCamera
+import dev.kholid.deviceinfo.data.system.RawConnectivity
 import dev.kholid.deviceinfo.data.system.RawDisplay
 import dev.kholid.deviceinfo.data.system.RawDisplayMode
 import dev.kholid.deviceinfo.data.system.RawSensor
 import dev.kholid.deviceinfo.data.system.RawStorageVolume
+import dev.kholid.deviceinfo.data.system.RawUsbDevice
 import dev.kholid.deviceinfo.data.system.cpuLoad
 import dev.kholid.deviceinfo.data.system.isThermalWarningActive
 import dev.kholid.deviceinfo.data.system.mapRawCamera
+import dev.kholid.deviceinfo.data.system.mapRawConnectivity
 import dev.kholid.deviceinfo.data.system.mapRawDisplay
 import dev.kholid.deviceinfo.data.system.mapRawSensor
 import dev.kholid.deviceinfo.data.system.mapRawStorageVolume
+import dev.kholid.deviceinfo.data.system.mapRawUsbDevice
 import dev.kholid.deviceinfo.data.system.parseCpuTimes
 import dev.kholid.deviceinfo.data.system.parseProcMemInfo
 import dev.kholid.deviceinfo.data.system.parseThermalZones
@@ -54,6 +71,7 @@ import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.CameraInfo
+import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuCluster
 import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
@@ -71,6 +89,7 @@ import dev.kholid.deviceinfo.domain.model.SensorReading
 import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
+import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import java.io.File
@@ -314,6 +333,117 @@ class AndroidDeviceRepository(
             }
         }.getOrDefault(emptyList())
         emit(list)
+    }.flowOn(ioDispatcher)
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    override fun connectivity(): Flow<ConnectivityInfo> = flow {
+        val hasLocation = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasBt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.BLUETOOTH_CONNECT,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val hasPhone = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_PHONE_STATE,
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val network = cm?.activeNetwork
+        val caps = network?.let { cm.getNetworkCapabilities(it) }
+        val wifiConnected = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ?: false
+        val linkProps = network?.let { cm.getLinkProperties(it) }
+        val wifiIp = if (wifiConnected) {
+            linkProps?.linkAddresses?.firstOrNull { !it.address.isLoopbackAddress }?.address?.hostAddress
+        } else {
+            null
+        }
+        val wm = context.applicationContext.getSystemService(WifiManager::class.java)
+        val wifiInfo: WifiInfo? = runCatching { wm?.connectionInfo }.getOrNull()
+        val wifiStd = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            when (wifiInfo?.wifiStandard) {
+                4 -> "Wi-Fi 4 (802.11n)"
+                5 -> "Wi-Fi 5 (802.11ac)"
+                6 -> "Wi-Fi 6 (802.11ax)"
+                8 -> "Wi-Fi 7 (802.11be)"
+                else -> null
+            }
+        } else {
+            null
+        }
+
+        val btManager = context.getSystemService(BluetoothManager::class.java)
+        val btAdapter = btManager?.adapter
+        val btSupported = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+        val btName = if (hasBt) runCatching { btAdapter?.name }.getOrNull() else null
+
+        val nfcAdapter = runCatching { NfcAdapter.getDefaultAdapter(context) }.getOrNull()
+        val nfcSupported = context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)
+        val irManager = context.getSystemService(ConsumerIrManager::class.java)
+        val irSupported = runCatching { irManager?.hasIrEmitter() == true }.getOrDefault(false)
+
+        val biometricStatus = runCatching {
+            val bm = context.getSystemService(BiometricManager::class.java)
+            when (bm?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)) {
+                BiometricManager.BIOMETRIC_SUCCESS -> "Tersedia & terdaftar"
+                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "Tersedia (belum terdaftar)"
+                BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "Tidak tersedia"
+                else -> null
+            }
+        }.getOrNull()
+
+        val tm = context.getSystemService(TelephonyManager::class.java)
+        val euicc = context.getSystemService(EuiccManager::class.java)
+
+        emit(
+            mapRawConnectivity(
+                RawConnectivity(
+                    wifiConnected = wifiConnected,
+                    wifiSsid = wifiInfo?.ssid,
+                    wifiIp = wifiIp,
+                    wifiStandard = wifiStd,
+                    wifiFrequencyMhz = wifiInfo?.frequency,
+                    hasLocationPermission = hasLocation,
+                    bluetoothSupported = btSupported,
+                    bluetoothEnabled = runCatching { btAdapter?.isEnabled }.getOrNull(),
+                    bluetoothName = btName,
+                    hasBluetoothPermission = hasBt,
+                    nfcSupported = nfcSupported,
+                    nfcEnabled = runCatching { nfcAdapter?.isEnabled }.getOrNull(),
+                    irSupported = irSupported,
+                    biometricStatus = biometricStatus,
+                    simOperator = runCatching { tm?.simOperatorName }.getOrNull(),
+                    simCountry = runCatching { tm?.simCountryIso?.uppercase() }.getOrNull(),
+                    esimSupported = runCatching { euicc?.isEnabled }.getOrNull(),
+                    hasPhoneStatePermission = hasPhone),
+            ),
+        )
+    }.flowOn(ioDispatcher)
+
+    override fun usbDevices(): Flow<List<UsbDeviceInfo>> = flow {
+        val um = context.getSystemService(UsbManager::class.java)
+        val devices = runCatching {
+            um?.deviceList?.values.orEmpty().map { device ->
+                mapRawUsbDevice(
+                    RawUsbDevice(
+                        deviceName = device.deviceName,
+                        productName = device.productName,
+                        manufacturer = device.manufacturerName,
+                        vendorId = device.vendorId,
+                        productId = device.productId,
+                        deviceClassCode = device.deviceClass,
+                    ),
+                )
+            }
+        }.getOrDefault(emptyList())
+        emit(devices)
     }.flowOn(ioDispatcher)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {

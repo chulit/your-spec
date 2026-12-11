@@ -4,6 +4,7 @@ import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.CameraInfo
+import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
@@ -14,6 +15,7 @@ import dev.kholid.deviceinfo.domain.model.SensorInfo
 import dev.kholid.deviceinfo.domain.model.SensorReading
 import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
+import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import kotlinx.coroutines.flow.Flow
 
 interface DeviceRepository {
@@ -42,4 +44,8 @@ interface DeviceRepository {
     fun sensorReadings(type: Int): Flow<SensorReading>
 
     fun cameras(): Flow<List<CameraInfo>>
+
+    fun connectivity(): Flow<ConnectivityInfo>
+
+    fun usbDevices(): Flow<List<UsbDeviceInfo>>
 }

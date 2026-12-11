@@ -5,6 +5,7 @@ import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
 import dev.kholid.deviceinfo.domain.model.CameraFacing
 import dev.kholid.deviceinfo.domain.model.CameraInfo
+import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuCluster
 import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
@@ -25,6 +26,7 @@ import dev.kholid.deviceinfo.domain.model.StorageVolumeInfo
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.ThermalZone
+import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.delay
@@ -46,6 +48,8 @@ class FakeDeviceRepository(
     private val thermalDetail: ThermalDetail = sampleThermalDetail(),
     private val sensorList: List<SensorInfo> = sampleSensors(),
     private val cameraList: List<CameraInfo> = sampleCameras(),
+    private val connectivityInfo: ConnectivityInfo = sampleConnectivity(),
+    private val usbDeviceList: List<UsbDeviceInfo> = sampleUsbDevices(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -77,6 +81,10 @@ class FakeDeviceRepository(
     }
 
     override fun cameras(): Flow<List<CameraInfo>> = flowOf(cameraList)
+
+    override fun connectivity(): Flow<ConnectivityInfo> = flowOf(connectivityInfo)
+
+    override fun usbDevices(): Flow<List<UsbDeviceInfo>> = flowOf(usbDeviceList)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -307,6 +315,35 @@ class FakeDeviceRepository(
                 hasFlash = Metric.available(false),
                 hasOis = Metric.available(false),
                 afModes = Metric.available(listOf("Auto")),
+            ),
+        )
+
+        fun sampleConnectivity(): ConnectivityInfo = ConnectivityInfo(
+            wifiConnected = Metric.available(true),
+            wifiSsid = Metric.available("HomeWiFi"),
+            wifiIp = Metric.available("192.168.1.42"),
+            wifiStandard = Metric.available("Wi-Fi 6"),
+            wifiFrequencyMhz = Metric.available(5180),
+            bluetoothSupported = true,
+            bluetoothEnabled = Metric.available(true),
+            bluetoothName = Metric.available("Pixel 8"),
+            nfcSupported = true,
+            nfcEnabled = Metric.available(true),
+            irSupported = false,
+            biometricStatus = Metric.available("Tersedia"),
+            simOperator = Metric.available("Telkomsel"),
+            simCountry = Metric.available("ID"),
+            esimSupported = Metric.available(true),
+        )
+
+        fun sampleUsbDevices(): List<UsbDeviceInfo> = listOf(
+            UsbDeviceInfo(
+                deviceName = "/dev/bus/usb/001/002",
+                productName = Metric.available("USB-C Audio"),
+                manufacturer = Metric.available("Generic"),
+                vendorId = 0x1234,
+                productId = 0x5678,
+                deviceClass = "Audio",
             ),
         )
     }

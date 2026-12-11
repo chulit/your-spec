@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Info Wi-Fi, Bluetooth, NFC, IR, biometrik, dan SIM ditampilkan dengan status izin yang jelas.
-- [ ] Perangkat USB terpasang terdaftar beserta tipe dan detail yang tersedia.
-- [ ] Izin runtime diminta sesuai kebutuhan dan penolakan ditangani.
-- [ ] Hardware yang tidak ada menampilkan state kosong.
-- [ ] Unit test memetakan data konektivitas ke model.
+- [x] Info Wi-Fi, Bluetooth, NFC, IR, biometrik, dan SIM ditampilkan dengan status izin yang jelas.
+- [x] Perangkat USB terpasang terdaftar beserta tipe dan detail yang tersedia.
+- [x] Izin runtime diminta sesuai kebutuhan dan penolakan ditangani.
+- [x] Hardware yang tidak ada menampilkan state kosong.
+- [x] Unit test memetakan data konektivitas ke model.

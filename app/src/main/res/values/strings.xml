@@ -70,6 +70,29 @@
     <string name="hardware_sensors_subtitle">Akselerometer, giroskop, cahaya, live</string>
     <string name="hardware_camera_title">Kamera</string>
     <string name="hardware_camera_subtitle">Resolusi, aperture, OIS, autofokus</string>
+    <string name="hardware_connectivity_title">Konektivitas &amp; USB</string>
+    <string name="hardware_connectivity_subtitle">Wi-Fi, Bluetooth, NFC, SIM, USB</string>
+
+    <string name="connectivity_title">Konektivitas &amp; USB</string>
+    <string name="connectivity_permission_hint">Beberapa detail (SSID, Bluetooth, SIM) memerlukan izin runtime.</string>
+    <string name="connectivity_grant_permission">Berikan izin</string>
+    <string name="connectivity_wifi_title">Wi-Fi</string>
+    <string name="connectivity_wifi_connected">Terhubung</string>
+    <string name="connectivity_wifi_ssid">SSID</string>
+    <string name="connectivity_wifi_ip">Alamat IP</string>
+    <string name="connectivity_wifi_standard">Standar</string>
+    <string name="connectivity_wifi_freq">Frekuensi</string>
+    <string name="connectivity_radios_title">Radio, biometrik &amp; SIM</string>
+    <string name="connectivity_bluetooth">Bluetooth</string>
+    <string name="connectivity_bt_name">Nama Bluetooth</string>
+    <string name="connectivity_nfc">NFC</string>
+    <string name="connectivity_ir">IR Blaster</string>
+    <string name="connectivity_biometric">Biometrik</string>
+    <string name="connectivity_sim_operator">Operator SIM</string>
+    <string name="connectivity_sim_country">Negara SIM</string>
+    <string name="connectivity_esim">eSIM</string>
+    <string name="connectivity_usb_title">Perangkat USB</string>
+    <string name="connectivity_usb_empty">Tidak ada perangkat USB terpasang</string>
 
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
