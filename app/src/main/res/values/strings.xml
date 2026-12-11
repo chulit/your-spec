@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Info Perangkat</string>
+    <string name="app_name">YourSpec</string>
 
     <string name="tab_dashboard">Ringkasan</string>
     <string name="tab_hardware">Perangkat</string>
