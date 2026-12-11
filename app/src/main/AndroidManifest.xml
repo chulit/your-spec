@@ -44,6 +44,17 @@
             android:name=".overlay.FloatingMonitorService"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
+
+        <receiver
+            android:name=".widget.DeviceSummaryWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/device_summary_widget_info" />
+        </receiver>
     </application>
 
 </manifest>
