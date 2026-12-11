@@ -131,6 +131,15 @@
     <string name="usage_access_guide">Aktifkan izin Usage Access di Pengaturan agar aplikasi dapat membaca statistik pemakaian layar dan data.</string>
     <string name="usage_access_open">Buka Pengaturan Usage Access</string>
 
+    <string name="privilege_limited_tasks_notice">Android 10+ membatasi daftar proses tanpa Shizuku atau root; hanya proses yang diizinkan sistem yang tampil.</string>
+    <string name="privilege_required_guide">Detail service, wakelock, dan alarm memerlukan Shizuku atau akses root. Aktifkan Shizuku atau pilih mode privilege di Settings.</string>
+    <string name="tasks_processes_title">Proses berjalan</string>
+    <string name="tasks_services_title">Service aktif</string>
+    <string name="wakelocks_section_title">Wakelock aktif</string>
+    <string name="wakelocks_empty">Tidak ada wakelock aktif</string>
+    <string name="alarms_section_title">Alarm terjadwal</string>
+    <string name="alarms_empty">Tidak ada alarm aktif</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

@@ -4,10 +4,10 @@
 
 **Blocked by:** 11 (Tools hub + Permissions Explorer).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Daftar proses dan memori tampil tanpa privilege, dengan batasan Android 10+ ditandai.
-- [ ] Detail service dan wakelock/alarm tampil saat Shizuku/root tersedia.
-- [ ] Status `PRIVILEGE_REQUIRED` muncul dengan panduan saat tidak tersedia.
-- [ ] Tidak ada eksekusi perintah arbitrer dari input pengguna.
-- [ ] Unit test memverifikasi pemilihan mode privilege dan output parser dumpsys.
+- [x] Daftar proses dan memori tampil tanpa privilege, dengan batasan Android 10+ ditandai.
+- [x] Detail service dan wakelock/alarm tampil saat Shizuku/root tersedia.
+- [x] Status `PRIVILEGE_REQUIRED` muncul dengan panduan saat tidak tersedia.
+- [x] Tidak ada eksekusi perintah arbitrer dari input pengguna.
+- [x] Unit test memverifikasi pemilihan mode privilege dan output parser dumpsys.

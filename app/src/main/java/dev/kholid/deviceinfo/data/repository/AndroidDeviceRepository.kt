@@ -41,6 +41,8 @@ import android.telephony.euicc.EuiccManager
 import android.util.DisplayMetrics
 import android.view.Display
 import androidx.core.content.ContextCompat
+import dev.kholid.deviceinfo.core.shell.ProcessShellExecutor
+import dev.kholid.deviceinfo.core.shell.ShellExecutor
 import dev.kholid.deviceinfo.data.SystemPropertyReader
 import dev.kholid.deviceinfo.data.local.AppUsageStore
 import dev.kholid.deviceinfo.data.local.BatterySampleStore
@@ -57,11 +59,15 @@ import dev.kholid.deviceinfo.data.system.CpuTimes
 import dev.kholid.deviceinfo.data.system.GlInfo
 import dev.kholid.deviceinfo.data.system.formatVulkanVersion
 import dev.kholid.deviceinfo.data.system.highestSupportedVulkanVersion
+import dev.kholid.deviceinfo.data.system.parseDumpsysAlarms
+import dev.kholid.deviceinfo.data.system.parseDumpsysPowerWakelocks
+import dev.kholid.deviceinfo.data.system.parseDumpsysServices
 import dev.kholid.deviceinfo.data.system.parseFrequencyKHz
 import dev.kholid.deviceinfo.data.system.parsePerCoreCpuTimes
 import dev.kholid.deviceinfo.data.system.parsePowerSupplySysfs
 import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
 import dev.kholid.deviceinfo.data.system.parseRelatedCpus
+import dev.kholid.deviceinfo.data.system.selectPrivilegeMode
 import dev.kholid.deviceinfo.data.system.RawCamera
 import dev.kholid.deviceinfo.data.system.RawConnectivity
 import dev.kholid.deviceinfo.data.system.RawDisplay
@@ -103,15 +109,20 @@ import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.PrivilegeMode
+import dev.kholid.deviceinfo.domain.model.PrivilegeStatus
+import dev.kholid.deviceinfo.domain.model.ProcessInfo
 import dev.kholid.deviceinfo.domain.model.ProcessMemory
 import dev.kholid.deviceinfo.domain.model.SensorInfo
 import dev.kholid.deviceinfo.domain.model.SensorReading
 import dev.kholid.deviceinfo.domain.model.StorageDetail
+import dev.kholid.deviceinfo.domain.model.TaskManagerSnapshot
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
+import dev.kholid.deviceinfo.domain.model.WakelocksSnapshot
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import java.io.File
 import java.text.SimpleDateFormat
@@ -165,6 +176,7 @@ class AndroidDeviceRepository(
     private val batteryStore: BatterySampleStore = SqliteBatterySampleStore(context),
     private val wallClockMillis: () -> Long = System::currentTimeMillis,
     private val usageStore: AppUsageStore = SqliteAppUsageStore(context),
+    private val shellExecutor: ShellExecutor = ProcessShellExecutor(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flow {
@@ -576,6 +588,104 @@ class AndroidDeviceRepository(
         )
         mode == AppOpsManager.MODE_ALLOWED
     }.getOrDefault(false)
+
+    override fun privilegeStatus(): Flow<PrivilegeStatus> = flow {
+        emit(detectPrivilege())
+    }.flowOn(ioDispatcher)
+
+    override fun processes(): Flow<TaskManagerSnapshot> = flow {
+        val priv = detectPrivilege()
+        val am = context.getSystemService(ActivityManager::class.java)
+        val procs = runCatching {
+            val running = am?.runningAppProcesses.orEmpty()
+            if (running.isEmpty()) return@runCatching emptyList()
+            val pids = running.map { it.pid }.toIntArray()
+            val memInfos = am?.getProcessMemoryInfo(pids).orEmpty()
+            running.zip(memInfos) { proc, info ->
+                val imp = when (proc.importance) {
+                    ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND -> "Foreground"
+                    ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE -> "Visible"
+                    ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE -> "Service"
+                    else -> "Background"
+                }
+                ProcessInfo(
+                    pid = proc.pid,
+                    name = proc.processName.orEmpty().ifBlank { "pid:${proc.pid}" },
+                    rssBytes = info.totalPss.toLong() * 1024L,
+                    importance = imp,
+                )
+            }.sortedByDescending { it.rssBytes }
+        }.getOrDefault(emptyList())
+
+        val services = if (priv.mode == PrivilegeMode.NONE) {
+            Metric.missing(DataStatus.PrivilegeRequired)
+        } else {
+            val cmd = if (priv.mode == PrivilegeMode.ROOT) {
+                "su -c 'dumpsys activity services'"
+            } else {
+                "dumpsys activity services"
+            }
+            val res = shellExecutor.run(cmd)
+            if (res.exitCode == 0) {
+                Metric.available(parseDumpsysServices(res.output))
+            } else {
+                Metric.missing(DataStatus.PrivilegeRequired)
+            }
+        }
+        emit(
+            TaskManagerSnapshot(
+                processes = procs,
+                services = services,
+                limitedWithoutPrivilege = priv.mode == PrivilegeMode.NONE,
+            ),
+        )
+    }.flowOn(ioDispatcher)
+
+    override fun wakelocks(): Flow<WakelocksSnapshot> = flow {
+        val priv = detectPrivilege()
+        if (priv.mode == PrivilegeMode.NONE) {
+            emit(
+                WakelocksSnapshot(
+                    wakelocks = Metric.missing(DataStatus.PrivilegeRequired),
+                    alarms = Metric.missing(DataStatus.PrivilegeRequired),
+                ),
+            )
+            return@flow
+        }
+        val powerCmd = if (priv.mode == PrivilegeMode.ROOT) "su -c 'dumpsys power'" else "dumpsys power"
+        val alarmCmd = if (priv.mode == PrivilegeMode.ROOT) "su -c 'dumpsys alarm'" else "dumpsys alarm"
+        val powerRes = shellExecutor.run(powerCmd)
+        val alarmRes = shellExecutor.run(alarmCmd)
+        emit(
+            WakelocksSnapshot(
+                wakelocks = if (powerRes.exitCode == 0) {
+                    Metric.available(parseDumpsysPowerWakelocks(powerRes.output))
+                } else {
+                    Metric.missing(DataStatus.PrivilegeRequired)
+                },
+                alarms = if (alarmRes.exitCode == 0) {
+                    Metric.available(parseDumpsysAlarms(alarmRes.output))
+                } else {
+                    Metric.missing(DataStatus.PrivilegeRequired)
+                },
+            ),
+        )
+    }.flowOn(ioDispatcher)
+
+    private fun detectPrivilege(): PrivilegeStatus {
+        val shizukuInstalled = runCatching {
+            context.packageManager.getPackageInfo("moe.shizuku.privileged.api", 0)
+            true
+        }.getOrDefault(false)
+        val rootAvailable = runCatching {
+            listOf("/system/bin/su", "/system/xbin/su", "/sbin/su").any { File(it).exists() }
+        }.getOrDefault(false)
+        return PrivilegeStatus(
+            mode = selectPrivilegeMode(shizukuAvailable = shizukuInstalled, rootAvailable = rootAvailable),
+            shizukuAvailable = shizukuInstalled,
+            rootAvailable = rootAvailable,
+        )
+    }
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

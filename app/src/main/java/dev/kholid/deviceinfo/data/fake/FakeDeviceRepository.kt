@@ -1,5 +1,6 @@
 package dev.kholid.deviceinfo.data.fake
 
+import dev.kholid.deviceinfo.domain.model.AlarmInfo
 import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.AppUsage
@@ -22,18 +23,25 @@ import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.PermissionCategory
+import dev.kholid.deviceinfo.domain.model.PrivilegeMode
+import dev.kholid.deviceinfo.domain.model.PrivilegeStatus
+import dev.kholid.deviceinfo.domain.model.ProcessInfo
 import dev.kholid.deviceinfo.domain.model.ProcessMemory
 import dev.kholid.deviceinfo.domain.model.SensorCategory
 import dev.kholid.deviceinfo.domain.model.SensorInfo
 import dev.kholid.deviceinfo.domain.model.SensorReading
+import dev.kholid.deviceinfo.domain.model.ServiceInfo
 import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.StorageVolumeInfo
+import dev.kholid.deviceinfo.domain.model.TaskManagerSnapshot
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.ThermalZone
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
+import dev.kholid.deviceinfo.domain.model.WakelockInfo
+import dev.kholid.deviceinfo.domain.model.WakelocksSnapshot
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +67,9 @@ class FakeDeviceRepository(
     private val appPermissionsList: List<AppPermissions> = sampleAppPermissions(),
     private val appUsageList: Metric<List<AppUsage>> = Metric.available(sampleAppUsage()),
     private val appNetworkUsageList: Metric<List<AppNetworkUsage>> = Metric.available(sampleNetworkUsage()),
+    private val privilegeState: PrivilegeStatus = PrivilegeStatus(PrivilegeMode.NONE, false, false),
+    private val taskManagerSnapshot: TaskManagerSnapshot = sampleTaskManager(),
+    private val wakelocksSnapshot: WakelocksSnapshot = sampleWakelocks(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -106,6 +117,12 @@ class FakeDeviceRepository(
                 list.map { it.copy(rxBytes = it.rxBytes * range.days, txBytes = it.txBytes * range.days) }
             },
         )
+
+    override fun privilegeStatus(): Flow<PrivilegeStatus> = flowOf(privilegeState)
+
+    override fun processes(): Flow<TaskManagerSnapshot> = flowOf(taskManagerSnapshot)
+
+    override fun wakelocks(): Flow<WakelocksSnapshot> = flowOf(wakelocksSnapshot)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -396,6 +413,26 @@ class FakeDeviceRepository(
         fun sampleNetworkUsage(): List<AppNetworkUsage> = listOf(
             AppNetworkUsage("com.android.chrome", "Chrome", 120_000_000L, 18_000_000L),
             AppNetworkUsage("dev.kholid.deviceinfo", "DeviceInfo", 0L, 0L),
+        )
+
+        fun sampleTaskManager(): TaskManagerSnapshot = TaskManagerSnapshot(
+            processes = listOf(
+                ProcessInfo(101, "dev.kholid.deviceinfo", 180_000_000L, "Foreground"),
+                ProcessInfo(102, "com.android.systemui", 145_000_000L, "Persistent"),
+            ),
+            services = Metric.available(
+                listOf(ServiceInfo("dev.kholid.deviceinfo", ".MonitorService")),
+            ),
+            limitedWithoutPrivilege = false,
+        )
+
+        fun sampleWakelocks(): WakelocksSnapshot = WakelocksSnapshot(
+            wakelocks = Metric.available(
+                listOf(WakelockInfo("AudioMix", "PARTIAL_WAKE_LOCK", "uid=1041")),
+            ),
+            alarms = Metric.available(
+                listOf(AlarmInfo("com.google.android.gms", "RTC_WAKEUP")),
+            ),
         )
     }
 }

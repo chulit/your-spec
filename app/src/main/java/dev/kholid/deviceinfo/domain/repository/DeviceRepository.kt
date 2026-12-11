@@ -15,12 +15,15 @@ import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.PrivilegeStatus
 import dev.kholid.deviceinfo.domain.model.SensorInfo
 import dev.kholid.deviceinfo.domain.model.SensorReading
 import dev.kholid.deviceinfo.domain.model.StorageDetail
+import dev.kholid.deviceinfo.domain.model.TaskManagerSnapshot
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.model.UsageTimeRange
+import dev.kholid.deviceinfo.domain.model.WakelocksSnapshot
 import kotlinx.coroutines.flow.Flow
 
 interface DeviceRepository {
@@ -59,4 +62,10 @@ interface DeviceRepository {
     fun screenTime(range: UsageTimeRange): Flow<Metric<List<AppUsage>>>
 
     fun networkUsage(range: UsageTimeRange): Flow<Metric<List<AppNetworkUsage>>>
+
+    fun privilegeStatus(): Flow<PrivilegeStatus>
+
+    fun processes(): Flow<TaskManagerSnapshot>
+
+    fun wakelocks(): Flow<WakelocksSnapshot>
 }

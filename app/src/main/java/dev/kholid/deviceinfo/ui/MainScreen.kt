@@ -34,8 +34,10 @@ import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
 import dev.kholid.deviceinfo.ui.tools.NetworkUsageRoute
 import dev.kholid.deviceinfo.ui.tools.PermissionsExplorerRoute
 import dev.kholid.deviceinfo.ui.tools.ScreenTimeRoute
+import dev.kholid.deviceinfo.ui.tools.TaskManagerRoute
 import dev.kholid.deviceinfo.ui.tools.ToolEntry
 import dev.kholid.deviceinfo.ui.tools.ToolsRoute
+import dev.kholid.deviceinfo.ui.tools.WakelocksRoute
 
 @Composable
 fun MainScreen(
@@ -160,6 +162,18 @@ fun MainScreen(
                     onOpenTool = { route -> navController.navigate(route) },
                 )
             }
+            composable(ToolEntry.TASK_MANAGER.route) {
+                TaskManagerRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ToolEntry.WAKELOCKS.route) {
+                WakelocksRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(ToolEntry.PERMISSIONS_EXPLORER.route) {
                 PermissionsExplorerRoute(
                     repository = repository,
@@ -182,7 +196,9 @@ fun MainScreen(
                 .filter {
                     it != ToolEntry.PERMISSIONS_EXPLORER &&
                         it != ToolEntry.SCREEN_TIME &&
-                        it != ToolEntry.NETWORK_USAGE
+                        it != ToolEntry.NETWORK_USAGE &&
+                        it != ToolEntry.TASK_MANAGER &&
+                        it != ToolEntry.WAKELOCKS
                 }
                 .forEach { entry ->
                     composable(entry.route) {
