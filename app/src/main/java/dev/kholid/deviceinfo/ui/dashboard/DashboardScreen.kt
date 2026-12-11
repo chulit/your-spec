@@ -1,5 +1,7 @@
 package dev.kholid.deviceinfo.ui.dashboard
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,15 +16,24 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -76,14 +87,20 @@ fun DashboardScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when (state) {
-        DashboardUiState.Loading -> LoadingState(modifier)
-        is DashboardUiState.Unavailable -> UnavailableState(
-            status = state.status,
-            onRetry = onRetry,
-            modifier = modifier,
-        )
-        is DashboardUiState.Content -> DashboardContent(state = state, modifier = modifier)
+    Crossfade(
+        targetState = state,
+        animationSpec = tween(durationMillis = 220),
+        modifier = modifier,
+        label = "dashboardStateCrossfade",
+    ) { current ->
+        when (current) {
+            DashboardUiState.Loading -> LoadingState()
+            is DashboardUiState.Unavailable -> UnavailableState(
+                status = current.status,
+                onRetry = onRetry,
+            )
+            is DashboardUiState.Content -> DashboardContent(state = current)
+        }
     }
 }
 
@@ -188,11 +205,23 @@ private fun DashboardContent(
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 private fun IdentityCard(
     identity: DeviceIdentity,
     modifier: Modifier = Modifier,
 ) {
+    val clipboard = LocalClipboardManager.current
+    val haptic = LocalHapticFeedback.current
+    var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1_800L)
+            copied = false
+        }
+    }
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -206,6 +235,34 @@ private fun IdentityCard(
             MetricRow(stringResource(R.string.label_soc), identity.soc)
             MetricRow(stringResource(R.string.label_android), identity.androidVersion)
             MetricRow(stringResource(R.string.label_security_patch), identity.securityPatch)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = {
+                        val summary = listOfNotNull(
+                            identity.manufacturer.value,
+                            identity.model.value,
+                            identity.soc.value,
+                            identity.androidVersion.value?.let { "Android $it" },
+                        ).joinToString(" · ")
+                        if (summary.isNotBlank()) {
+                            clipboard.setText(AnnotatedString(summary))
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            copied = true
+                        }
+                    },
+                ) {
+                    Text(
+                        text = if (copied) {
+                            stringResource(R.string.action_copied)
+                        } else {
+                            stringResource(R.string.action_copy_summary)
+                        },
+                    )
+                }
+            }
         }
     }
 }

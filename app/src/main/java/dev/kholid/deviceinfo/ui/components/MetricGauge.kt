@@ -60,7 +60,7 @@ fun MetricGauge(
             MetricRing(progress = progress) {
                 Text(
                     text = display,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

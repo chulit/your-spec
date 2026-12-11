@@ -36,7 +36,7 @@ fun MetricRow(
         Column(modifier = Modifier.weight(0.58f)) {
             Text(
                 text = metric.value ?: statusText(metric.status),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                 color = when {
                     metric.value != null -> MaterialTheme.colorScheme.onSurface
                     metric.status is DataStatus.Error -> MaterialTheme.colorScheme.error

@@ -15,6 +15,8 @@
     <string name="label_soc">SoC</string>
     <string name="label_android">Android</string>
     <string name="label_security_patch">Patch keamanan</string>
+    <string name="action_copy_summary">Salin ringkasan</string>
+    <string name="action_copied">Disalin ke clipboard</string>
 
     <string name="gauge_cpu">CPU</string>
     <string name="gauge_memory">RAM</string>

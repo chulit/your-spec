@@ -61,15 +61,22 @@ fun HealthCard(
 
 @Composable
 private fun OverallRing(score: Int?) {
+    val ringColor = when {
+        score == null -> MaterialTheme.colorScheme.outlineVariant
+        score < 50 -> MaterialTheme.colorScheme.error
+        score < 75 -> MaterialTheme.colorScheme.tertiary
+        else -> MaterialTheme.colorScheme.primary
+    }
     MetricRing(
         progress = score?.div(100f),
         size = 112.dp,
         strokeWidth = 11.dp,
+        ringColor = ringColor,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = score?.toString() ?: "—",
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -96,7 +103,7 @@ private fun HealthRow(component: HealthComponent) {
         )
         Text(
             text = component.score.value?.toString() ?: statusText(component.score.status),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurface,
         )
     }

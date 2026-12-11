@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,7 +22,8 @@ import dev.kholid.deviceinfo.data.local.InMemoryAppPreferencesStore
 import dev.kholid.deviceinfo.data.update.AppUpdater
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.benchmark.BenchmarkRoute
-import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
+import dev.kholid.deviceinfo.ui.components.AppMotion
+import dev.kholid.deviceinfo.ui.components.rememberReducedMotion
 import dev.kholid.deviceinfo.ui.dashboard.DashboardRoute
 import dev.kholid.deviceinfo.ui.settings.SettingsRoute
 import dev.kholid.deviceinfo.ui.hardware.BatteryRoute
@@ -61,6 +63,7 @@ fun MainScreen(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val reducedMotion = rememberReducedMotion()
 
     Scaffold(
         modifier = modifier,
@@ -83,7 +86,14 @@ fun MainScreen(
                             }
                         },
                         icon = { Icon(destination.icon, contentDescription = null) },
-                        label = { Text(stringResource(destination.labelRes)) },
+                        label = {
+                            Text(
+                                text = stringResource(destination.labelRes),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
                     )
                 }
             }
@@ -93,6 +103,38 @@ fun MainScreen(
             navController = navController,
             startDestination = TopLevelDestination.DASHBOARD.route,
             modifier = Modifier.padding(innerPadding),
+            enterTransition = {
+                val target = targetState.destination.route.orEmpty()
+                if (target.startsWith("hardware/") || target.startsWith("tools/")) {
+                    AppMotion.detailEnter(reducedMotion)
+                } else {
+                    AppMotion.topLevelEnter(reducedMotion)
+                }
+            },
+            exitTransition = {
+                val target = targetState.destination.route.orEmpty()
+                if (target.startsWith("hardware/") || target.startsWith("tools/")) {
+                    AppMotion.detailExit(reducedMotion)
+                } else {
+                    AppMotion.topLevelExit(reducedMotion)
+                }
+            },
+            popEnterTransition = {
+                val initial = initialState.destination.route.orEmpty()
+                if (initial.startsWith("hardware/") || initial.startsWith("tools/")) {
+                    AppMotion.detailPopEnter(reducedMotion)
+                } else {
+                    AppMotion.topLevelEnter(reducedMotion)
+                }
+            },
+            popExitTransition = {
+                val initial = initialState.destination.route.orEmpty()
+                if (initial.startsWith("hardware/") || initial.startsWith("tools/")) {
+                    AppMotion.detailPopExit(reducedMotion)
+                } else {
+                    AppMotion.topLevelExit(reducedMotion)
+                }
+            },
         ) {
             composable(TopLevelDestination.DASHBOARD.route) {
                 DashboardRoute(repository = repository)

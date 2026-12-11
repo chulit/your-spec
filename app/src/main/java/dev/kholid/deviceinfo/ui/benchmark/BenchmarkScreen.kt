@@ -1,6 +1,10 @@
 package dev.kholid.deviceinfo.ui.benchmark
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,8 +22,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,7 +83,9 @@ fun BenchmarkScreen(
 
         SectionTitle(stringResource(R.string.benchmark_categories_title))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BenchmarkCategory.entries.forEach { cat ->
@@ -90,7 +99,9 @@ fun BenchmarkScreen(
 
         SectionTitle(stringResource(R.string.benchmark_labs_title))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(1, 2, 3).forEach { rep ->
@@ -165,7 +176,16 @@ fun BenchmarkScreen(
                         MetricRow(cat.name, Metric.available(score.toString()))
                     }
                     state.totalScore?.let { total ->
-                        MetricRow(stringResource(R.string.benchmark_total_score), Metric.available(total.toString()))
+                        val haptic = LocalHapticFeedback.current
+                        LaunchedEffect(total) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        val animatedScore by animateIntAsState(
+                            targetValue = total,
+                            animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+                            label = "benchmarkTotalScore",
+                        )
+                        MetricRow(stringResource(R.string.benchmark_total_score), Metric.available(animatedScore.toString()))
                     }
                     if (prog.timeline.isNotEmpty()) {
                         Text(
