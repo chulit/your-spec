@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Semua entri Tools tampil dan bisa dibuka; tidak ada gate pembayaran.
-- [ ] Permissions Explorer mengelompokkan izin per aplikasi dan per kategori.
-- [ ] Aplikasi sistem disertakan dan bisa difilter.
-- [ ] Aksi yang butuh izin menampilkan panduan, bukan crash.
-- [ ] UI test memastikan daftar Tools lengkap dari state fake.
+- [x] Semua entri Tools tampil dan bisa dibuka; tidak ada gate pembayaran.
+- [x] Permissions Explorer mengelompokkan izin per aplikasi dan per kategori.
+- [x] Aplikasi sistem disertakan dan bisa difilter.
+- [x] Aksi yang butuh izin menampilkan panduan, bukan crash.
+- [x] UI test memastikan daftar Tools lengkap dari state fake.

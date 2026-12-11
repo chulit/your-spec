@@ -1,5 +1,6 @@
 package dev.kholid.deviceinfo.domain.repository
 
+import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
@@ -48,4 +49,6 @@ interface DeviceRepository {
     fun connectivity(): Flow<ConnectivityInfo>
 
     fun usbDevices(): Flow<List<UsbDeviceInfo>>
+
+    fun permissionsAudit(): Flow<List<AppPermissions>>
 }

@@ -31,6 +31,9 @@ import dev.kholid.deviceinfo.ui.hardware.SensorsRoute
 import dev.kholid.deviceinfo.ui.hardware.StorageRoute
 import dev.kholid.deviceinfo.ui.hardware.ThermalRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
+import dev.kholid.deviceinfo.ui.tools.PermissionsExplorerRoute
+import dev.kholid.deviceinfo.ui.tools.ToolEntry
+import dev.kholid.deviceinfo.ui.tools.ToolsRoute
 
 @Composable
 fun MainScreen(
@@ -49,7 +52,9 @@ fun MainScreen(
                     NavigationBarItem(
                         selected = currentRoute == destination.route ||
                             (destination == TopLevelDestination.HARDWARE &&
-                                currentRoute?.startsWith("hardware/") == true),
+                                currentRoute?.startsWith("hardware/") == true) ||
+                            (destination == TopLevelDestination.TOOLS &&
+                                currentRoute?.startsWith("tools/") == true),
                         onClick = {
                             navController.navigate(destination.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -149,8 +154,23 @@ fun MainScreen(
                 )
             }
             composable(TopLevelDestination.TOOLS.route) {
-                PlaceholderScreen(R.string.tools_title, R.string.tools_body)
+                ToolsRoute(
+                    onOpenTool = { route -> navController.navigate(route) },
+                )
             }
+            composable(ToolEntry.PERMISSIONS_EXPLORER.route) {
+                PermissionsExplorerRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            ToolEntry.entries
+                .filter { it != ToolEntry.PERMISSIONS_EXPLORER }
+                .forEach { entry ->
+                    composable(entry.route) {
+                        PlaceholderScreen(entry.titleRes, entry.subtitleRes)
+                    }
+                }
             composable(TopLevelDestination.BENCHMARK.route) {
                 PlaceholderScreen(R.string.benchmark_title, R.string.benchmark_body)
             }

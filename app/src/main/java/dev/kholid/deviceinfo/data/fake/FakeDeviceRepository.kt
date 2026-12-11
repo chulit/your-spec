@@ -1,5 +1,6 @@
 package dev.kholid.deviceinfo.data.fake
 
+import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
@@ -14,9 +15,11 @@ import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.DisplayModeInfo
 import dev.kholid.deviceinfo.domain.model.GpuDetail
+import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.PermissionCategory
 import dev.kholid.deviceinfo.domain.model.ProcessMemory
 import dev.kholid.deviceinfo.domain.model.SensorCategory
 import dev.kholid.deviceinfo.domain.model.SensorInfo
@@ -50,6 +53,7 @@ class FakeDeviceRepository(
     private val cameraList: List<CameraInfo> = sampleCameras(),
     private val connectivityInfo: ConnectivityInfo = sampleConnectivity(),
     private val usbDeviceList: List<UsbDeviceInfo> = sampleUsbDevices(),
+    private val appPermissionsList: List<AppPermissions> = sampleAppPermissions(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -85,6 +89,8 @@ class FakeDeviceRepository(
     override fun connectivity(): Flow<ConnectivityInfo> = flowOf(connectivityInfo)
 
     override fun usbDevices(): Flow<List<UsbDeviceInfo>> = flowOf(usbDeviceList)
+
+    override fun permissionsAudit(): Flow<List<AppPermissions>> = flowOf(appPermissionsList)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -344,6 +350,26 @@ class FakeDeviceRepository(
                 vendorId = 0x1234,
                 productId = 0x5678,
                 deviceClass = "Audio",
+            ),
+        )
+
+        fun sampleAppPermissions(): List<AppPermissions> = listOf(
+            AppPermissions(
+                packageName = "dev.kholid.deviceinfo",
+                appName = "DeviceInfo",
+                isSystemApp = false,
+                permissions = listOf(
+                    GrantedPermission("android.permission.ACCESS_WIFI_STATE", PermissionCategory.NETWORK, true),
+                    GrantedPermission("android.permission.ACCESS_FINE_LOCATION", PermissionCategory.LOCATION, false),
+                ),
+            ),
+            AppPermissions(
+                packageName = "com.android.systemui",
+                appName = "System UI",
+                isSystemApp = true,
+                permissions = listOf(
+                    GrantedPermission("android.permission.CAMERA", PermissionCategory.CAMERA_MIC, true),
+                ),
             ),
         )
     }

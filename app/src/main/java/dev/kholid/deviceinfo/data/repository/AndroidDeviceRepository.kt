@@ -7,6 +7,8 @@ import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.hardware.ConsumerIrManager
 import android.hardware.Sensor
@@ -54,6 +56,7 @@ import dev.kholid.deviceinfo.data.system.RawDisplayMode
 import dev.kholid.deviceinfo.data.system.RawSensor
 import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.RawUsbDevice
+import dev.kholid.deviceinfo.data.system.categorizePermission
 import dev.kholid.deviceinfo.data.system.cpuLoad
 import dev.kholid.deviceinfo.data.system.isThermalWarningActive
 import dev.kholid.deviceinfo.data.system.mapRawCamera
@@ -67,6 +70,7 @@ import dev.kholid.deviceinfo.data.system.parseProcMemInfo
 import dev.kholid.deviceinfo.data.system.parseThermalZones
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
+import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
@@ -80,6 +84,7 @@ import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.GpuDetail
+import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
@@ -444,6 +449,37 @@ class AndroidDeviceRepository(
             }
         }.getOrDefault(emptyList())
         emit(devices)
+    }.flowOn(ioDispatcher)
+
+    @Suppress("DEPRECATION")
+    override fun permissionsAudit(): Flow<List<AppPermissions>> = flow {
+        val pm = context.packageManager
+        val packages = runCatching {
+            pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
+        }.getOrDefault(emptyList())
+        val mapped = packages.mapNotNull { pkg ->
+            val requested = pkg.requestedPermissions ?: return@mapNotNull null
+            val flags = pkg.requestedPermissionsFlags ?: IntArray(requested.size)
+            val perms = requested.mapIndexed { index, name ->
+                val granted = index < flags.size &&
+                    (flags[index] and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+                GrantedPermission(
+                    name = name,
+                    category = categorizePermission(name),
+                    granted = granted,
+                )
+            }
+            val appInfo = pkg.applicationInfo
+            val isSystem = appInfo != null && (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val label = appInfo?.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg.packageName }
+            AppPermissions(
+                packageName = pkg.packageName,
+                appName = label,
+                isSystemApp = isSystem,
+                permissions = perms,
+            )
+        }.sortedBy { it.appName.lowercase() }
+        emit(mapped)
     }.flowOn(ioDispatcher)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {

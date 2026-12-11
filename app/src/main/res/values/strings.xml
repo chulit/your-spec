@@ -94,6 +94,37 @@
     <string name="connectivity_usb_title">Perangkat USB</string>
     <string name="connectivity_usb_empty">Tidak ada perangkat USB terpasang</string>
 
+    <string name="tool_tasks_title">Task Manager</string>
+    <string name="tool_tasks_subtitle">Proses berjalan, PID, penggunaan memori</string>
+    <string name="tool_wakelocks_title">Wakelocks &amp; Alarm</string>
+    <string name="tool_wakelocks_subtitle">Penahan tidur perangkat dan alarm aktif</string>
+    <string name="tool_screentime_title">Screen Time</string>
+    <string name="tool_screentime_subtitle">Waktu layar per aplikasi (hari ini, 7/30 hari)</string>
+    <string name="tool_netusage_title">Pemakaian Data</string>
+    <string name="tool_netusage_subtitle">Lalu lintas jaringan per aplikasi (7/30 hari)</string>
+    <string name="tool_permissions_title">Permissions Explorer</string>
+    <string name="tool_permissions_subtitle">Audit izin seluruh aplikasi terpasang</string>
+    <string name="tool_lan_title">Network Mapper</string>
+    <string name="tool_lan_subtitle">Pindai perangkat di jaringan lokal</string>
+    <string name="tool_netutils_title">Utilitas Jaringan</string>
+    <string name="tool_netutils_subtitle">Ping, traceroute, DNS lookup, cek port TCP</string>
+    <string name="tool_wifi_title">Wi-Fi Scanner</string>
+    <string name="tool_wifi_subtitle">Pindai jaringan sekitar, channel, RSSI</string>
+    <string name="tool_gps_title">Status GPS</string>
+    <string name="tool_gps_subtitle">Satelit terlihat, akurasi, TTFF</string>
+    <string name="tool_logcat_title">Logcat Viewer</string>
+    <string name="tool_logcat_subtitle">Log sistem dengan filter level dan tag</string>
+    <string name="tool_manifest_title">Manifest Explorer</string>
+    <string name="tool_manifest_subtitle">Periksa activity, service, dan izin paket</string>
+    <string name="tool_export_title">Ekspor Data</string>
+    <string name="tool_export_subtitle">Ekspor snapshot perangkat ke JSON/CSV</string>
+
+    <string name="permissions_include_system">Sertakan aplikasi sistem</string>
+    <string name="permissions_cat_all">Semua</string>
+    <string name="permissions_empty">Tidak ada aplikasi yang cocok dengan filter</string>
+    <string name="permissions_granted">Diizinkan</string>
+    <string name="permissions_denied">Ditolak</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>
