@@ -15,3 +15,4 @@
 ## Comments
 
 - 2026-12-11: Implemented with `DeviceRepository.liveMetrics()` sampling every 1 s from `/proc/stat`, `ActivityManager`, `BatteryManager`, `StatFs`, and `PowerManager`. Verified `./gradlew :app:testDebugUnitTest` (13 tests), `:app:lintDebug`, and `./gradlew :app:connectedDebugAndroidTest` (2 Compose tests on API 31 emulator).
+- 2026-12-11: Manual check on the API 31 emulator: `/proc/stat` is blocked for apps, so the CPU gauge correctly shows `Tidak tersedia` instead of a fake 0%; RAM, battery, temperature and health ring render live. Privileged CPU sampling is a later ticket.
