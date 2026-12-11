@@ -1,7 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+fun gitOutput(vararg args: String): String? = runCatching {
+    val proc = ProcessBuilder(*args)
+        .directory(rootDir)
+        .redirectErrorStream(true)
+        .start()
+    val text = proc.inputStream.bufferedReader().use { it.readText().trim() }
+    if (proc.waitFor() == 0 && text.isNotBlank()) text else null
+}.getOrNull()
+
+val gitCommitCount = gitOutput("git", "rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
+val appVersionName = "0.1.$gitCommitCount"
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use(::load)
+    }
 }
 
 android {
@@ -12,14 +33,26 @@ android {
         applicationId = "dev.kholid.deviceinfo"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = gitCommitCount
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.isFile) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -34,6 +67,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

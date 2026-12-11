@@ -17,3 +17,8 @@ captures/
 # Analysis artifacts (not source)
 /extract/
 *.apks
+
+# Release signing secrets
+keystore.properties
+*.keystore
+*.jks

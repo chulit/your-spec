@@ -18,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.data.local.AppPreferencesStore
 import dev.kholid.deviceinfo.data.local.InMemoryAppPreferencesStore
+import dev.kholid.deviceinfo.data.update.AppUpdater
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.benchmark.BenchmarkRoute
 import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
@@ -55,6 +56,7 @@ fun MainScreen(
     repository: DeviceRepository,
     modifier: Modifier = Modifier,
     preferencesStore: AppPreferencesStore = InMemoryAppPreferencesStore(),
+    appUpdater: AppUpdater? = null,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -253,6 +255,7 @@ fun MainScreen(
                 SettingsRoute(
                     preferencesStore = preferencesStore,
                     repository = repository,
+                    appUpdater = appUpdater,
                 )
             }
         }

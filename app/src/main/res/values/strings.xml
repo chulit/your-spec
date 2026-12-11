@@ -187,6 +187,16 @@
     <string name="settings_privilege_title">Izin &amp; privilege</string>
     <string name="settings_privilege_mode">Mode aktif</string>
 
+    <string name="settings_update_title">Pembaruan Aplikasi (GitHub)</string>
+    <string name="settings_update_current">Versi saat ini</string>
+    <string name="settings_update_check">Cek pembaruan</string>
+    <string name="settings_update_checking">Memeriksa…</string>
+    <string name="settings_update_uptodate">Sudah menggunakan versi terbaru</string>
+    <string name="settings_update_available">Tersedia versi baru: %1$s</string>
+    <string name="settings_update_install">Unduh &amp; pasang APK</string>
+    <string name="settings_update_downloading">Mengunduh APK…</string>
+    <string name="settings_update_open_github">Buka halaman rilis GitHub</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

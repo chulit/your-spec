@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     repository = container.deviceRepository,
                     preferencesStore = container.preferencesStore,
+                    appUpdater = container.appUpdater,
                 )
             }
         }

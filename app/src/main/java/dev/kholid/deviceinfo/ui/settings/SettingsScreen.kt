@@ -32,10 +32,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kholid.deviceinfo.BuildConfig
 import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.data.local.AppPreferencesStore
 import dev.kholid.deviceinfo.data.local.TemperatureUnit
 import dev.kholid.deviceinfo.data.local.ThemeMode
+import dev.kholid.deviceinfo.data.update.AppUpdater
+import dev.kholid.deviceinfo.data.update.UpdateCheckResult
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.OverlayMetric
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
@@ -48,9 +51,10 @@ fun SettingsRoute(
     preferencesStore: AppPreferencesStore,
     repository: DeviceRepository,
     modifier: Modifier = Modifier,
+    appUpdater: AppUpdater? = null,
 ) {
     val vm: SettingsViewModel = viewModel(
-        factory = SettingsViewModel.factory(preferencesStore, repository),
+        factory = SettingsViewModel.factory(preferencesStore, repository, appUpdater),
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -230,6 +234,91 @@ fun SettingsRoute(
                     }) {
                         Text(stringResource(R.string.usage_access_open))
                     }
+                }
+            }
+        }
+
+        SectionTitle(stringResource(R.string.settings_update_title))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MetricRow(
+                    stringResource(R.string.settings_update_current),
+                    Metric.available("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
+                )
+                Button(
+                    onClick = vm::checkForUpdate,
+                    enabled = !state.checkingUpdate && !state.downloadingUpdate,
+                ) {
+                    Text(
+                        if (state.checkingUpdate) {
+                            stringResource(R.string.settings_update_checking)
+                        } else {
+                            stringResource(R.string.settings_update_check)
+                        },
+                    )
+                }
+                when (val res = state.updateResult) {
+                    is UpdateCheckResult.UpToDate -> Text(
+                        text = stringResource(R.string.settings_update_uptodate),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        Text(
+                            text = stringResource(R.string.settings_update_available, res.release.tagName),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        if (res.release.releaseNotes.isNotBlank()) {
+                            Text(
+                                text = res.release.releaseNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (res.release.apkDownloadUrl != null) {
+                            Button(
+                                onClick = { vm.downloadAndInstall(res.release) },
+                                enabled = !state.downloadingUpdate,
+                            ) {
+                                Text(
+                                    if (state.downloadingUpdate) {
+                                        stringResource(R.string.settings_update_downloading)
+                                    } else {
+                                        stringResource(R.string.settings_update_install)
+                                    },
+                                )
+                            }
+                        } else if (res.release.htmlUrl.isNotBlank()) {
+                            OutlinedButton(onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.release.htmlUrl)))
+                                }
+                            }) {
+                                Text(stringResource(R.string.settings_update_open_github))
+                            }
+                        }
+                    }
+                    is UpdateCheckResult.Error -> Text(
+                        text = res.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    null -> Unit
+                }
+                state.updateError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }

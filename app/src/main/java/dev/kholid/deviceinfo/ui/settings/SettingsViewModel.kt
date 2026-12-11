@@ -5,10 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.kholid.deviceinfo.BuildConfig
 import dev.kholid.deviceinfo.data.local.AppPreferencesStore
 import dev.kholid.deviceinfo.data.local.AppSettings
 import dev.kholid.deviceinfo.data.local.TemperatureUnit
 import dev.kholid.deviceinfo.data.local.ThemeMode
+import dev.kholid.deviceinfo.data.update.AppUpdater
+import dev.kholid.deviceinfo.data.update.ReleaseInfo
+import dev.kholid.deviceinfo.data.update.UpdateCheckResult
 import dev.kholid.deviceinfo.domain.model.OverlayMetric
 import dev.kholid.deviceinfo.domain.model.PrivilegeMode
 import dev.kholid.deviceinfo.domain.model.PrivilegeStatus
@@ -22,11 +26,16 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val privilegeStatus: PrivilegeStatus = PrivilegeStatus(PrivilegeMode.NONE, false, false),
+    val checkingUpdate: Boolean = false,
+    val downloadingUpdate: Boolean = false,
+    val updateResult: UpdateCheckResult? = null,
+    val updateError: String? = null,
 )
 
 class SettingsViewModel(
     private val preferencesStore: AppPreferencesStore,
     private val repository: DeviceRepository,
+    private val appUpdater: AppUpdater? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -38,7 +47,7 @@ class SettingsViewModel(
                 preferencesStore.settings,
                 repository.privilegeStatus(),
             ) { settings, priv ->
-                SettingsUiState(settings = settings, privilegeStatus = priv)
+                _uiState.value.copy(settings = settings, privilegeStatus = priv)
             }.collect { _uiState.value = it }
         }
     }
@@ -86,12 +95,43 @@ class SettingsViewModel(
         }
     }
 
+    fun checkForUpdate() {
+        val updater = appUpdater ?: return
+        _uiState.value = _uiState.value.copy(checkingUpdate = true, updateError = null)
+        viewModelScope.launch {
+            val result = updater.checkLatestRelease(BuildConfig.VERSION_NAME)
+            _uiState.value = _uiState.value.copy(checkingUpdate = false, updateResult = result)
+        }
+    }
+
+    fun downloadAndInstall(release: ReleaseInfo) {
+        val updater = appUpdater ?: return
+        val url = release.apkDownloadUrl ?: return
+        _uiState.value = _uiState.value.copy(downloadingUpdate = true, updateError = null)
+        viewModelScope.launch {
+            val res = updater.downloadApk(url, release.apkFileName ?: "yourspec-${release.versionName}.apk")
+            res.fold(
+                onSuccess = { file ->
+                    _uiState.value = _uiState.value.copy(downloadingUpdate = false)
+                    updater.installApk(file)
+                },
+                onFailure = { err ->
+                    _uiState.value = _uiState.value.copy(
+                        downloadingUpdate = false,
+                        updateError = err.message ?: "Gagal mengunduh pembaruan",
+                    )
+                },
+            )
+        }
+    }
+
     companion object {
         fun factory(
             preferencesStore: AppPreferencesStore,
             repository: DeviceRepository,
+            appUpdater: AppUpdater? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SettingsViewModel(preferencesStore, repository) }
+            initializer { SettingsViewModel(preferencesStore, repository, appUpdater) }
         }
     }
 }
