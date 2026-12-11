@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
@@ -30,11 +32,13 @@ fun HardwareRoute(
     onDisplayClick: () -> Unit,
     onBatteryClick: () -> Unit,
     onThermalClick: () -> Unit,
+    onSensorsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -77,6 +81,11 @@ fun HardwareRoute(
             title = stringResource(R.string.hardware_thermal_title),
             subtitle = stringResource(R.string.hardware_thermal_subtitle),
             onClick = onThermalClick,
+        )
+        HardwareEntry(
+            title = stringResource(R.string.hardware_sensors_title),
+            subtitle = stringResource(R.string.hardware_sensors_subtitle),
+            onClick = onSensorsClick,
         )
     }
 }

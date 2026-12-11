@@ -15,6 +15,9 @@ import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.ProcessMemory
+import dev.kholid.deviceinfo.domain.model.SensorCategory
+import dev.kholid.deviceinfo.domain.model.SensorInfo
+import dev.kholid.deviceinfo.domain.model.SensorReading
 import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.StorageVolumeInfo
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
@@ -39,6 +42,7 @@ class FakeDeviceRepository(
     private val batteryDetail: BatteryDetail = sampleBatteryDetail(),
     private val batterySamples: List<BatterySample> = sampleBatteryHistory(),
     private val thermalDetail: ThermalDetail = sampleThermalDetail(),
+    private val sensorList: List<SensorInfo> = sampleSensors(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -62,6 +66,12 @@ class FakeDeviceRepository(
     }
 
     override fun thermalDetail(): Flow<ThermalDetail> = flowOf(thermalDetail)
+
+    override fun sensors(): Flow<List<SensorInfo>> = flowOf(sensorList)
+
+    override fun sensorReadings(type: Int): Flow<SensorReading> = flow {
+        emit(SensorReading(type = type, values = listOf(0.12f, -0.04f, 9.81f), timestampNs = 1_000_000L))
+    }
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -260,6 +270,12 @@ class FakeDeviceRepository(
                 ThermalZone("thermal_zone1", Metric.available("gpu-0"), Metric.available(37.5f)),
             ),
             warningActive = false,
+        )
+
+        fun sampleSensors(): List<SensorInfo> = listOf(
+            SensorInfo("Accelerometer", "Bosch", 1, "Accelerometer", SensorCategory.MOTION, 78f, 0.01f, 0.2f),
+            SensorInfo("Magnetometer", "AKM", 2, "Magnetic field", SensorCategory.POSITION, 4912f, 0.15f, 1.1f),
+            SensorInfo("Light", "AMS", 5, "Light", SensorCategory.ENVIRONMENT, 40000f, 1f, 0.1f),
         )
     }
 }

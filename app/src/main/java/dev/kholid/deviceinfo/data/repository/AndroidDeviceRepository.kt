@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
 import android.os.BatteryManager
 import android.os.Build
@@ -30,10 +34,12 @@ import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
 import dev.kholid.deviceinfo.data.system.parseRelatedCpus
 import dev.kholid.deviceinfo.data.system.RawDisplay
 import dev.kholid.deviceinfo.data.system.RawDisplayMode
+import dev.kholid.deviceinfo.data.system.RawSensor
 import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.cpuLoad
 import dev.kholid.deviceinfo.data.system.isThermalWarningActive
 import dev.kholid.deviceinfo.data.system.mapRawDisplay
+import dev.kholid.deviceinfo.data.system.mapRawSensor
 import dev.kholid.deviceinfo.data.system.mapRawStorageVolume
 import dev.kholid.deviceinfo.data.system.parseCpuTimes
 import dev.kholid.deviceinfo.data.system.parseProcMemInfo
@@ -55,6 +61,8 @@ import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.ProcessMemory
+import dev.kholid.deviceinfo.domain.model.SensorInfo
+import dev.kholid.deviceinfo.domain.model.SensorReading
 import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
@@ -63,9 +71,11 @@ import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
@@ -213,6 +223,50 @@ class AndroidDeviceRepository(
             delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
         }
     }.flowOn(ioDispatcher)
+
+    override fun sensors(): Flow<List<SensorInfo>> = flow {
+        val sm = context.getSystemService(SensorManager::class.java)
+        val list = runCatching {
+            sm?.getSensorList(Sensor.TYPE_ALL).orEmpty().map { sensor ->
+                mapRawSensor(
+                    RawSensor(
+                        name = sensor.name,
+                        vendor = sensor.vendor,
+                        type = sensor.type,
+                        stringType = sensor.stringType,
+                        maxRange = sensor.maximumRange,
+                        resolution = sensor.resolution,
+                        powerMa = sensor.power,
+                    ),
+                )
+            }
+        }.getOrDefault(emptyList())
+        emit(list)
+    }.flowOn(ioDispatcher)
+
+    override fun sensorReadings(type: Int): Flow<SensorReading> = callbackFlow {
+        val sm = context.getSystemService(SensorManager::class.java)
+        val sensor = sm?.getDefaultSensor(type)
+        if (sm == null || sensor == null) {
+            close()
+            return@callbackFlow
+        }
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                trySend(
+                    SensorReading(
+                        type = event.sensor.type,
+                        values = event.values.toList(),
+                        timestampNs = event.timestamp,
+                    ),
+                )
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        awaitClose { sm.unregisterListener(listener) }
+    }
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

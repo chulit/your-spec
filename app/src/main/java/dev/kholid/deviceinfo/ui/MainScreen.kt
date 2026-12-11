@@ -25,6 +25,7 @@ import dev.kholid.deviceinfo.ui.hardware.DisplayRoute
 import dev.kholid.deviceinfo.ui.hardware.GpuRoute
 import dev.kholid.deviceinfo.ui.hardware.HardwareRoute
 import dev.kholid.deviceinfo.ui.hardware.MemoryRoute
+import dev.kholid.deviceinfo.ui.hardware.SensorsRoute
 import dev.kholid.deviceinfo.ui.hardware.StorageRoute
 import dev.kholid.deviceinfo.ui.hardware.ThermalRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
@@ -80,6 +81,7 @@ fun MainScreen(
                     onDisplayClick = { navController.navigate("hardware/display") },
                     onBatteryClick = { navController.navigate("hardware/battery") },
                     onThermalClick = { navController.navigate("hardware/thermal") },
+                    onSensorsClick = { navController.navigate("hardware/sensors") },
                 )
             }
             composable("hardware/cpu") {
@@ -120,6 +122,12 @@ fun MainScreen(
             }
             composable("hardware/thermal") {
                 ThermalRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("hardware/sensors") {
+                SensorsRoute(
                     repository = repository,
                     onBack = { navController.popBackStack() },
                 )

@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Daftar sensor dan metadata terbaca dari `SensorManager`.
-- [ ] Nilai live tampil untuk sensor yang dipilih dan berhenti saat pause.
-- [ ] Listener dilepas saat layar ditinggalkan.
-- [ ] Sensor yang tidak ada menampilkan state kosong yang jelas.
-- [ ] Unit test memetakan daftar sensor ke model domain.
+- [x] Daftar sensor dan metadata terbaca dari `SensorManager`.
+- [x] Nilai live tampil untuk sensor yang dipilih dan berhenti saat pause.
+- [x] Listener dilepas saat layar ditinggalkan.
+- [x] Sensor yang tidak ada menampilkan state kosong yang jelas.
+- [x] Unit test memetakan daftar sensor ke model domain.

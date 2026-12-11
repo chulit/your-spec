@@ -66,6 +66,17 @@
     <string name="hardware_battery_subtitle">Level, suhu, kapasitas, histori</string>
     <string name="hardware_thermal_title">Thermal</string>
     <string name="hardware_thermal_subtitle">Status, headroom, zona suhu</string>
+    <string name="hardware_sensors_title">Sensor</string>
+    <string name="hardware_sensors_subtitle">Akselerometer, giroskop, cahaya, live</string>
+
+    <string name="sensors_title">Sensor</string>
+    <string name="sensors_pause">Jeda</string>
+    <string name="sensors_resume">Lanjutkan</string>
+    <string name="sensors_paused_label">Pembacaan sensor dijeda</string>
+    <string name="sensors_cat_motion">Gerak</string>
+    <string name="sensors_cat_position">Posisi</string>
+    <string name="sensors_cat_environment">Lingkungan</string>
+    <string name="sensors_cat_other">Lainnya</string>
 
     <string name="thermal_title">Thermal</string>
     <string name="thermal_warning_banner">Peringatan: suhu atau status thermal tinggi terdeteksi</string>
