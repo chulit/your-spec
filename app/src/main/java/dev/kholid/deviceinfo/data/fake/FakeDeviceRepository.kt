@@ -10,6 +10,10 @@ import dev.kholid.deviceinfo.domain.model.AppUsage
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
+import dev.kholid.deviceinfo.domain.model.BenchmarkCategory
+import dev.kholid.deviceinfo.domain.model.BenchmarkProgress
+import dev.kholid.deviceinfo.domain.model.BenchmarkRequest
+import dev.kholid.deviceinfo.domain.model.BenchmarkTimelinePoint
 import dev.kholid.deviceinfo.domain.model.CameraFacing
 import dev.kholid.deviceinfo.domain.model.CameraInfo
 import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
@@ -92,6 +96,7 @@ class FakeDeviceRepository(
     private val gnssInfo: Metric<GnssInfo> = Metric.available(sampleGnss()),
     private val logEntries: List<LogEntry> = sampleLogs(),
     private val manifestList: List<AppManifestInfo> = sampleManifests(),
+    private val benchmarkStepDelayMs: Long = 10L,
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -166,6 +171,33 @@ class FakeDeviceRepository(
 
     override suspend fun exportSnapshot(format: ExportFormat): ExportDocument =
         buildExportDocument(format, identity, liveSnapshots.firstOrNull() ?: sampleLiveMetrics())
+
+    override fun runBenchmark(request: BenchmarkRequest): Flow<BenchmarkProgress> = flow {
+        val phases = request.categories.toList().ifEmpty { listOf(BenchmarkCategory.CPU) }
+        val scores = mutableMapOf<BenchmarkCategory, Int>()
+        val timeline = mutableListOf<BenchmarkTimelinePoint>()
+        phases.forEachIndexed { idx, phase ->
+            delay(benchmarkStepDelayMs)
+            val score = when (phase) {
+                BenchmarkCategory.CPU -> 1850
+                BenchmarkCategory.MEMORY -> 1420
+                BenchmarkCategory.DISK -> 1650
+                BenchmarkCategory.GPU -> 2400
+            }
+            scores[phase] = score
+            timeline.add(BenchmarkTimelinePoint((idx + 1) * 500L, 36.0f + idx, 82, 0.5f + idx * 0.1f))
+            emit(
+                BenchmarkProgress(
+                    phase = phase,
+                    progress = (idx + 1).toFloat() / phases.size,
+                    subProgress = 1f,
+                    interimScores = scores.toMap(),
+                    completed = idx == phases.lastIndex,
+                    timeline = timeline.toList(),
+                ),
+            )
+        }
+    }
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->

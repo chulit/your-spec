@@ -161,6 +161,12 @@
     <string name="export_save_button">Simpan ke perangkat</string>
     <string name="export_saved_notice">File berhasil disimpan</string>
 
+    <string name="benchmark_categories_title">Kategori benchmark</string>
+    <string name="benchmark_start">Mulai benchmark</string>
+    <string name="benchmark_cancelled">Benchmark dibatalkan</string>
+    <string name="benchmark_phase">Fase: %1$s</string>
+    <string name="benchmark_total_score">Skor total</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

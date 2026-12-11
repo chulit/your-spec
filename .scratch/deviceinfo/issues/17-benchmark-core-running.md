@@ -4,10 +4,10 @@
 
 **Blocked by:** 02 (Dashboard live metrics & health ring).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Tes CPU dan Memory berjalan dengan beban yang terukur.
-- [ ] Progres fase dan sub-progres tampil serta bisa dibatalkan.
-- [ ] Skor kategori dihitung dengan formula transparan dan deterministik untuk input sintetis.
-- [ ] UI tidak membeku selama run.
-- [ ] Unit test memverifikasi determinisme skor dan pembatalan.
+- [x] Tes CPU dan Memory berjalan dengan beban yang terukur.
+- [x] Progres fase dan sub-progres tampil serta bisa dibatalkan.
+- [x] Skor kategori dihitung dengan formula transparan dan deterministik untuk input sintetis.
+- [x] UI tidak membeku selama run.
+- [x] Unit test memverifikasi determinisme skor dan pembatalan.

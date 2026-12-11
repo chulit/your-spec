@@ -17,6 +17,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
+import dev.kholid.deviceinfo.ui.benchmark.BenchmarkRoute
 import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
 import dev.kholid.deviceinfo.ui.dashboard.DashboardRoute
 import dev.kholid.deviceinfo.ui.hardware.BatteryRoute
@@ -242,7 +243,7 @@ fun MainScreen(
                 )
             }
             composable(TopLevelDestination.BENCHMARK.route) {
-                PlaceholderScreen(R.string.benchmark_title, R.string.benchmark_body)
+                BenchmarkRoute(repository = repository)
             }
             composable(TopLevelDestination.SETTINGS.route) {
                 PlaceholderScreen(R.string.settings_title, R.string.settings_body)

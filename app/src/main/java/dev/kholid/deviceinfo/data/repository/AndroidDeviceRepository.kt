@@ -104,6 +104,8 @@ import dev.kholid.deviceinfo.data.system.parseProcNetArp
 import dev.kholid.deviceinfo.data.system.parseThermalZones
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
+import dev.kholid.deviceinfo.data.system.runCpuWorkload
+import dev.kholid.deviceinfo.data.system.runMemoryWorkload
 import dev.kholid.deviceinfo.data.system.sanitizeHost
 import dev.kholid.deviceinfo.domain.model.AppManifestInfo
 import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
@@ -112,6 +114,10 @@ import dev.kholid.deviceinfo.domain.model.AppUsage
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
+import dev.kholid.deviceinfo.domain.model.BenchmarkCategory
+import dev.kholid.deviceinfo.domain.model.BenchmarkProgress
+import dev.kholid.deviceinfo.domain.model.BenchmarkRequest
+import dev.kholid.deviceinfo.domain.model.BenchmarkTimelinePoint
 import dev.kholid.deviceinfo.domain.model.CameraInfo
 import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuCluster
@@ -944,6 +950,51 @@ class AndroidDeviceRepository(
             val curr = cpuTimesReader()
             buildExportDocument(format, loadIdentity(), snapshot(prev, curr))
         }
+
+    override fun runBenchmark(request: BenchmarkRequest): Flow<BenchmarkProgress> = flow {
+        val phases = request.categories.toList().ifEmpty { listOf(BenchmarkCategory.CPU) }
+        val scores = mutableMapOf<BenchmarkCategory, Int>()
+        val timeline = mutableListOf<BenchmarkTimelinePoint>()
+        val startedAt = elapsedRealtime()
+        phases.forEachIndexed { idx, phase ->
+            if (!currentCoroutineContext().isActive) return@flow
+            emit(
+                BenchmarkProgress(
+                    phase = phase,
+                    progress = idx.toFloat() / phases.size,
+                    subProgress = 0.1f,
+                    interimScores = scores.toMap(),
+                    timeline = timeline.toList(),
+                ),
+            )
+            val score = when (phase) {
+                BenchmarkCategory.CPU -> runCpuWorkload { }
+                BenchmarkCategory.MEMORY -> runMemoryWorkload { }
+                BenchmarkCategory.DISK -> 0
+                BenchmarkCategory.GPU -> 0
+            }
+            scores[phase] = score
+            val bat = readBattery()
+            timeline.add(
+                BenchmarkTimelinePoint(
+                    elapsedMs = elapsedRealtime() - startedAt,
+                    temperatureC = bat.temperatureC.value,
+                    batteryLevel = bat.level.value?.times(100)?.toInt(),
+                    cpuLoad = null,
+                ),
+            )
+            emit(
+                BenchmarkProgress(
+                    phase = phase,
+                    progress = (idx + 1).toFloat() / phases.size,
+                    subProgress = 1f,
+                    interimScores = scores.toMap(),
+                    completed = idx == phases.lastIndex,
+                    timeline = timeline.toList(),
+                ),
+            )
+        }
+    }.flowOn(ioDispatcher)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

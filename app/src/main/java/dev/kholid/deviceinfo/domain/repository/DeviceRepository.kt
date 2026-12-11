@@ -7,6 +7,8 @@ import dev.kholid.deviceinfo.domain.model.AppUsage
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
 import dev.kholid.deviceinfo.domain.model.BatterySample
 import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
+import dev.kholid.deviceinfo.domain.model.BenchmarkProgress
+import dev.kholid.deviceinfo.domain.model.BenchmarkRequest
 import dev.kholid.deviceinfo.domain.model.CameraInfo
 import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuDetail
@@ -92,4 +94,6 @@ interface DeviceRepository {
     fun inspectManifests(): Flow<List<AppManifestInfo>>
 
     suspend fun exportSnapshot(format: ExportFormat): ExportDocument
+
+    fun runBenchmark(request: BenchmarkRequest): Flow<BenchmarkProgress>
 }
