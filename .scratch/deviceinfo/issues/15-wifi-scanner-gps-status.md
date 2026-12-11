@@ -4,10 +4,10 @@
 
 **Blocked by:** 11 (Tools hub + Permissions Explorer), 10 (Connectivity & USB).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Scan Wi-Fi berjalan dengan izin lokasi dan menampilkan hasil yang diperbarui.
-- [ ] Band dan channel dipetakan benar dari frekuensi.
-- [ ] GNSS menampilkan satelit dan akurasi via callback.
-- [ ] Penolakan izin ditangani dengan panduan.
-- [ ] Unit test memetakan frekuensi ke band/channel dan status GNSS.
+- [x] Scan Wi-Fi berjalan dengan izin lokasi dan menampilkan hasil yang diperbarui.
+- [x] Band dan channel dipetakan benar dari frekuensi.
+- [x] GNSS menampilkan satelit dan akurasi via callback.
+- [x] Penolakan izin ditangani dengan panduan.
+- [x] Unit test memetakan frekuensi ke band/channel dan status GNSS.

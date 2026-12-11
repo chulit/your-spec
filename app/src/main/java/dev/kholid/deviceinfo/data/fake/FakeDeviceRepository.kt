@@ -17,6 +17,8 @@ import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.DisplayModeInfo
+import dev.kholid.deviceinfo.domain.model.GnssInfo
+import dev.kholid.deviceinfo.domain.model.GnssSatellite
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.LanDevice
@@ -46,6 +48,8 @@ import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.model.WakelockInfo
 import dev.kholid.deviceinfo.domain.model.WakelocksSnapshot
+import dev.kholid.deviceinfo.domain.model.WifiBand
+import dev.kholid.deviceinfo.domain.model.WifiNetwork
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +80,8 @@ class FakeDeviceRepository(
     private val wakelocksSnapshot: WakelocksSnapshot = sampleWakelocks(),
     private val lanScanResult: LanScanResult = sampleLanScan(),
     private val probeResult: NetworkProbeResult = NetworkProbeResult(true, "64 bytes from 1.1.1.1: time=12 ms", 12L),
+    private val nearbyWifiList: Metric<List<WifiNetwork>> = Metric.available(sampleNearbyWifi()),
+    private val gnssInfo: Metric<GnssInfo> = Metric.available(sampleGnss()),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -133,6 +139,10 @@ class FakeDeviceRepository(
     override fun scanLan(): Flow<LanScanResult> = flowOf(lanScanResult)
 
     override suspend fun networkProbe(request: NetworkProbeRequest): NetworkProbeResult = probeResult
+
+    override fun nearbyWifi(): Flow<Metric<List<WifiNetwork>>> = flowOf(nearbyWifiList)
+
+    override fun gnssStatus(): Flow<Metric<GnssInfo>> = flowOf(gnssInfo)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -450,6 +460,22 @@ class FakeDeviceRepository(
             devices = listOf(
                 LanDevice("192.168.1.1", "50:C7:BF:11:22:33", "router.local", "TP-Link"),
                 LanDevice("192.168.1.42", "00:1A:11:AA:BB:CC", "pixel.local", "Google"),
+            ),
+        )
+
+        fun sampleNearbyWifi(): List<WifiNetwork> = listOf(
+            WifiNetwork("HomeWiFi_5G", "aa:bb:cc:dd:ee:ff", 5180, 36, WifiBand.BAND_5_GHZ, -52, "WPA3"),
+            WifiNetwork("Guest_2G", "11:22:33:44:55:66", 2437, 6, WifiBand.BAND_2_4_GHZ, -68, "WPA2"),
+        )
+
+        fun sampleGnss(): GnssInfo = GnssInfo(
+            satellitesVisible = 14,
+            satellitesUsed = 9,
+            accuracyMeters = Metric.available(3.5f),
+            ttffSeconds = Metric.available(1.8f),
+            satellites = listOf(
+                GnssSatellite(1, "GPS", 36.0f, true),
+                GnssSatellite(12, "Galileo", 32.5f, true),
             ),
         )
     }

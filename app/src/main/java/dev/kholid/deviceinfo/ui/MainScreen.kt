@@ -31,6 +31,7 @@ import dev.kholid.deviceinfo.ui.hardware.SensorsRoute
 import dev.kholid.deviceinfo.ui.hardware.StorageRoute
 import dev.kholid.deviceinfo.ui.hardware.ThermalRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
+import dev.kholid.deviceinfo.ui.tools.GpsStatusRoute
 import dev.kholid.deviceinfo.ui.tools.NetworkMapperRoute
 import dev.kholid.deviceinfo.ui.tools.NetworkUsageRoute
 import dev.kholid.deviceinfo.ui.tools.NetworkUtilitiesRoute
@@ -40,6 +41,7 @@ import dev.kholid.deviceinfo.ui.tools.TaskManagerRoute
 import dev.kholid.deviceinfo.ui.tools.ToolEntry
 import dev.kholid.deviceinfo.ui.tools.ToolsRoute
 import dev.kholid.deviceinfo.ui.tools.WakelocksRoute
+import dev.kholid.deviceinfo.ui.tools.WifiScannerRoute
 
 @Composable
 fun MainScreen(
@@ -188,6 +190,18 @@ fun MainScreen(
                     onBack = { navController.popBackStack() },
                 )
             }
+            composable(ToolEntry.WIFI_SCANNER.route) {
+                WifiScannerRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ToolEntry.GPS_STATUS.route) {
+                GpsStatusRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(ToolEntry.PERMISSIONS_EXPLORER.route) {
                 PermissionsExplorerRoute(
                     repository = repository,
@@ -214,7 +228,9 @@ fun MainScreen(
                         it != ToolEntry.TASK_MANAGER &&
                         it != ToolEntry.WAKELOCKS &&
                         it != ToolEntry.NETWORK_MAPPER &&
-                        it != ToolEntry.NETWORK_UTILITIES
+                        it != ToolEntry.NETWORK_UTILITIES &&
+                        it != ToolEntry.WIFI_SCANNER &&
+                        it != ToolEntry.GPS_STATUS
                 }
                 .forEach { entry ->
                     composable(entry.route) {

@@ -24,6 +24,10 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
 import android.hardware.usb.UsbManager
+import android.location.GnssStatus
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
@@ -31,6 +35,8 @@ import android.net.wifi.WifiManager
 import android.nfc.NfcAdapter
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.StatFs
@@ -76,11 +82,15 @@ import dev.kholid.deviceinfo.data.system.RawSensor
 import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.RawUsbDevice
 import dev.kholid.deviceinfo.data.system.categorizePermission
+import dev.kholid.deviceinfo.data.system.constellationName
 import dev.kholid.deviceinfo.data.system.cpuLoad
+import dev.kholid.deviceinfo.data.system.frequencyToBand
+import dev.kholid.deviceinfo.data.system.frequencyToChannel
 import dev.kholid.deviceinfo.data.system.isThermalWarningActive
 import dev.kholid.deviceinfo.data.system.mapRawCamera
 import dev.kholid.deviceinfo.data.system.mapRawConnectivity
 import dev.kholid.deviceinfo.data.system.mapRawDisplay
+import dev.kholid.deviceinfo.data.system.mapRawGnss
 import dev.kholid.deviceinfo.data.system.mapRawSensor
 import dev.kholid.deviceinfo.data.system.mapRawStorageVolume
 import dev.kholid.deviceinfo.data.system.mapRawUsbDevice
@@ -108,6 +118,8 @@ import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
+import dev.kholid.deviceinfo.domain.model.GnssInfo
+import dev.kholid.deviceinfo.domain.model.GnssSatellite
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.LanDevice
@@ -132,6 +144,7 @@ import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.model.WakelocksSnapshot
+import dev.kholid.deviceinfo.domain.model.WifiNetwork
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import java.io.File
 import java.net.InetAddress
@@ -788,6 +801,106 @@ class AndroidDeviceRepository(
                 }
             }
         }
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    override fun nearbyWifi(): Flow<Metric<List<WifiNetwork>>> = flow {
+        val hasLocation = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasLocation) {
+            emit(Metric.missing(DataStatus.PermissionRequired))
+            return@flow
+        }
+        val wm = context.applicationContext.getSystemService(WifiManager::class.java)
+        if (wm == null) {
+            emit(Metric.missing())
+            return@flow
+        }
+        runCatching { wm.startScan() }
+        val results = runCatching { wm.scanResults.orEmpty() }.getOrDefault(emptyList())
+        val networks = results.map { sr ->
+            val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                sr.wifiSsid?.toString()?.trim('"').orEmpty()
+            } else {
+                sr.SSID.orEmpty()
+            }.ifBlank { "<Tersembunyi>" }
+            WifiNetwork(
+                ssid = ssid,
+                bssid = sr.BSSID.orEmpty(),
+                frequencyMhz = sr.frequency,
+                channel = frequencyToChannel(sr.frequency),
+                band = frequencyToBand(sr.frequency),
+                rssiDbm = sr.level,
+                security = sr.capabilities.orEmpty().ifBlank { "Open" },
+            )
+        }.sortedByDescending { it.rssiDbm }
+        emit(Metric.available(networks))
+    }.flowOn(ioDispatcher)
+
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission")
+    override fun gnssStatus(): Flow<Metric<GnssInfo>> = callbackFlow {
+        val hasLocation = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasLocation) {
+            trySend(Metric.missing(DataStatus.PermissionRequired))
+            close()
+            return@callbackFlow
+        }
+        val lm = context.getSystemService(LocationManager::class.java)
+        if (lm == null) {
+            trySend(Metric.missing())
+            close()
+            return@callbackFlow
+        }
+        var lastAccuracy: Float? = null
+        var lastTtffMs: Int? = null
+        var lastSatellites: List<GnssSatellite> = emptyList()
+
+        val gnssCallback = object : GnssStatus.Callback() {
+            override fun onSatelliteStatusChanged(status: GnssStatus) {
+                val list = (0 until status.satelliteCount).map { i ->
+                    GnssSatellite(
+                        svid = status.getSvid(i),
+                        constellation = constellationName(status.getConstellationType(i)),
+                        cn0DbHz = status.getCn0DbHz(i),
+                        usedInFix = status.usedInFix(i),
+                    )
+                }
+                lastSatellites = list
+                trySend(Metric.available(mapRawGnss(lastSatellites, lastAccuracy, lastTtffMs)))
+            }
+
+            override fun onFirstFix(ttffMillis: Int) {
+                lastTtffMs = ttffMillis
+                trySend(Metric.available(mapRawGnss(lastSatellites, lastAccuracy, lastTtffMs)))
+            }
+        }
+        val locListener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                if (location.hasAccuracy()) {
+                    lastAccuracy = location.accuracy
+                    trySend(Metric.available(mapRawGnss(lastSatellites, lastAccuracy, lastTtffMs)))
+                }
+            }
+        }
+        val mainHandler = Handler(Looper.getMainLooper())
+        runCatching {
+            lm.registerGnssStatusCallback(gnssCallback, mainHandler)
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, locListener, Looper.getMainLooper())
+        }
+        trySend(Metric.available(mapRawGnss(lastSatellites, lastAccuracy, lastTtffMs)))
+        awaitClose {
+            runCatching {
+                lm.unregisterGnssStatusCallback(gnssCallback)
+                lm.removeUpdates(locListener)
+            }
+        }
+    }
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

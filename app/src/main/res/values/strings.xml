@@ -146,6 +146,15 @@
     <string name="netutils_run">Jalankan</string>
     <string name="action_cancel">Batal</string>
 
+    <string name="wifi_scan_now">Pindai ulang</string>
+    <string name="wifi_scan_empty">Tidak ada jaringan Wi-Fi terdeteksi</string>
+    <string name="gps_summary_title">Ringkasan GNSS</string>
+    <string name="gps_satellites">Satelit dipakai / terlihat</string>
+    <string name="gps_accuracy">Akurasi</string>
+    <string name="gps_ttff">Time to first fix</string>
+    <string name="gps_list_title">Daftar satelit</string>
+    <string name="location_permission_guide">Izin lokasi diperlukan untuk memindai Wi-Fi sekitar dan membaca status satelit GNSS.</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

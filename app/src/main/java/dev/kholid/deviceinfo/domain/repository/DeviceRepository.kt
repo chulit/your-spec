@@ -11,6 +11,7 @@ import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
+import dev.kholid.deviceinfo.domain.model.GnssInfo
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LanScanResult
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
@@ -27,6 +28,7 @@ import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.model.WakelocksSnapshot
+import dev.kholid.deviceinfo.domain.model.WifiNetwork
 import kotlinx.coroutines.flow.Flow
 
 interface DeviceRepository {
@@ -75,4 +77,8 @@ interface DeviceRepository {
     fun scanLan(): Flow<LanScanResult>
 
     suspend fun networkProbe(request: NetworkProbeRequest): NetworkProbeResult
+
+    fun nearbyWifi(): Flow<Metric<List<WifiNetwork>>>
+
+    fun gnssStatus(): Flow<Metric<GnssInfo>>
 }
