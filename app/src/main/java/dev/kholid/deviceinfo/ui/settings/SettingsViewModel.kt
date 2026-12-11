@@ -28,6 +28,9 @@ data class SettingsUiState(
     val privilegeStatus: PrivilegeStatus = PrivilegeStatus(PrivilegeMode.NONE, false, false),
     val checkingUpdate: Boolean = false,
     val downloadingUpdate: Boolean = false,
+    val downloadProgress: Float? = null,
+    val downloadedBytes: Long = 0L,
+    val totalDownloadBytes: Long = -1L,
     val updateResult: UpdateCheckResult? = null,
     val updateError: String? = null,
 )
@@ -107,17 +110,35 @@ class SettingsViewModel(
     fun downloadAndInstall(release: ReleaseInfo) {
         val updater = appUpdater ?: return
         val url = release.apkDownloadUrl ?: return
-        _uiState.value = _uiState.value.copy(downloadingUpdate = true, updateError = null)
+        _uiState.value = _uiState.value.copy(
+            downloadingUpdate = true,
+            downloadProgress = 0f,
+            downloadedBytes = 0L,
+            totalDownloadBytes = -1L,
+            updateError = null,
+        )
         viewModelScope.launch {
-            val res = updater.downloadApk(url, release.apkFileName ?: "yourspec-${release.versionName}.apk")
+            val res = updater.downloadApk(
+                url = url,
+                fileName = release.apkFileName ?: "yourspec-${release.versionName}.apk",
+                onProgress = { downloaded, total ->
+                    val fraction = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                    _uiState.value = _uiState.value.copy(
+                        downloadProgress = fraction,
+                        downloadedBytes = downloaded,
+                        totalDownloadBytes = total,
+                    )
+                },
+            )
             res.fold(
                 onSuccess = { file ->
-                    _uiState.value = _uiState.value.copy(downloadingUpdate = false)
+                    _uiState.value = _uiState.value.copy(downloadingUpdate = false, downloadProgress = null)
                     updater.installApk(file)
                 },
                 onFailure = { err ->
                     _uiState.value = _uiState.value.copy(
                         downloadingUpdate = false,
+                        downloadProgress = null,
                         updateError = err.message ?: "Gagal mengunduh pembaruan",
                     )
                 },

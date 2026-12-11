@@ -3,6 +3,8 @@ package dev.kholid.deviceinfo.ui.settings
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -21,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -32,13 +35,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kholid.deviceinfo.BuildConfig
 import dev.kholid.deviceinfo.R
+import dev.kholid.deviceinfo.data.local.AppErrorLog
 import dev.kholid.deviceinfo.data.local.AppPreferencesStore
 import dev.kholid.deviceinfo.data.local.TemperatureUnit
 import dev.kholid.deviceinfo.data.local.ThemeMode
@@ -50,6 +56,7 @@ import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.overlay.FloatingMonitorService
 import dev.kholid.deviceinfo.ui.components.MetricRow
 import dev.kholid.deviceinfo.ui.components.SectionTitle
+import dev.kholid.deviceinfo.ui.components.formatBytes
 
 @Composable
 fun SettingsRoute(
@@ -63,6 +70,20 @@ fun SettingsRoute(
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    val exportErrorLogLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val report = AppErrorLog.formatAll("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(report.toByteArray(Charsets.UTF_8))
+                }
+            }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -315,6 +336,28 @@ fun SettingsRoute(
                                     },
                                 )
                             }
+                            if (state.downloadingUpdate) {
+                                val progress = state.downloadProgress
+                                if (progress != null) {
+                                    LinearProgressIndicator(
+                                        progress = { progress },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    val pct = (progress * 100).toInt()
+                                    Text(
+                                        text = "$pct% · ${formatBytes(state.downloadedBytes)} / ${formatBytes(state.totalDownloadBytes)}",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                    Text(
+                                        text = formatBytes(state.downloadedBytes),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         } else if (res.release.htmlUrl.isNotBlank()) {
                             OutlinedButton(onClick = {
                                 runCatching {
@@ -338,6 +381,22 @@ fun SettingsRoute(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
+                }
+                if (state.updateError != null || state.updateResult is UpdateCheckResult.Error) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            val report = AppErrorLog.formatAll("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                            @Suppress("DEPRECATION")
+                            clipboard.setText(AnnotatedString(report))
+                        }) {
+                            Text(stringResource(R.string.settings_copy_error_log))
+                        }
+                        OutlinedButton(onClick = {
+                            exportErrorLogLauncher.launch("yourspec-error-log.txt")
+                        }) {
+                            Text(stringResource(R.string.settings_export_error_log))
+                        }
+                    }
                 }
             }
         }
