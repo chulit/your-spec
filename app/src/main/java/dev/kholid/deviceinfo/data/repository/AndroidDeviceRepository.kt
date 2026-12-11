@@ -6,11 +6,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
+import android.os.storage.StorageManager
+import android.util.DisplayMetrics
+import android.view.Display
 import dev.kholid.deviceinfo.data.SystemPropertyReader
 import dev.kholid.deviceinfo.data.system.CpuPolicyReading
 import dev.kholid.deviceinfo.data.system.CpuTimes
@@ -21,8 +25,14 @@ import dev.kholid.deviceinfo.data.system.parseFrequencyKHz
 import dev.kholid.deviceinfo.data.system.parsePerCoreCpuTimes
 import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
 import dev.kholid.deviceinfo.data.system.parseRelatedCpus
+import dev.kholid.deviceinfo.data.system.RawDisplay
+import dev.kholid.deviceinfo.data.system.RawDisplayMode
+import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.cpuLoad
+import dev.kholid.deviceinfo.data.system.mapRawDisplay
+import dev.kholid.deviceinfo.data.system.mapRawStorageVolume
 import dev.kholid.deviceinfo.data.system.parseCpuTimes
+import dev.kholid.deviceinfo.data.system.parseProcMemInfo
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
 import dev.kholid.deviceinfo.domain.model.CpuCluster
@@ -31,9 +41,13 @@ import dev.kholid.deviceinfo.domain.model.CpuCore
 import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
+import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
+import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.ProcessMemory
+import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
@@ -126,6 +140,23 @@ class AndroidDeviceRepository(
             nextSampleAt += sampleIntervalMillis
             delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
         }
+    }.flowOn(ioDispatcher)
+
+    override fun memoryDetail(): Flow<MemoryDetail> = flow {
+        var nextSampleAt = elapsedRealtime()
+        while (currentCoroutineContext().isActive) {
+            emit(memorySnapshot())
+            nextSampleAt += sampleIntervalMillis
+            delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
+        }
+    }.flowOn(ioDispatcher)
+
+    override fun storageDetail(): Flow<StorageDetail> = flow {
+        emit(storageSnapshot())
+    }.flowOn(ioDispatcher)
+
+    override fun displayDetail(): Flow<DisplayDetail> = flow {
+        emit(displaySnapshot())
     }.flowOn(ioDispatcher)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
@@ -382,6 +413,145 @@ class AndroidDeviceRepository(
         block()?.let { Metric.available(it) } ?: Metric.missing()
     } catch (error: Exception) {
         Metric.missing(DataStatus.Error(error.message ?: error.javaClass.simpleName))
+    }
+
+    private fun memorySnapshot(): MemoryDetail {
+        val am = context.getSystemService(ActivityManager::class.java)
+        val memInfo = ActivityManager.MemoryInfo()
+        val hasMemInfo = runCatching { am?.getMemoryInfo(memInfo) }.isSuccess && am != null
+        val procMem = runCatching { File("/proc/meminfo").readText() }.getOrNull()?.let(::parseProcMemInfo)
+
+        val total = (if (hasMemInfo && memInfo.totalMem > 0) memInfo.totalMem else procMem?.totalBytes)
+        val avail = (if (hasMemInfo && memInfo.availMem >= 0) memInfo.availMem else procMem?.availableBytes)
+        val used = if (total != null && avail != null) (total - avail).coerceAtLeast(0L) else null
+
+        val topProcesses = runCatching {
+            val running = am?.runningAppProcesses.orEmpty()
+            if (running.isEmpty()) return@runCatching emptyList()
+            val pids = running.map { it.pid }.toIntArray()
+            val memInfos = am?.getProcessMemoryInfo(pids).orEmpty()
+            running.zip(memInfos) { proc, info ->
+                ProcessMemory(
+                    pid = proc.pid,
+                    name = proc.processName.orEmpty().ifBlank { "pid:${proc.pid}" },
+                    rssBytes = info.totalPss.toLong() * 1024L,
+                )
+            }.sortedByDescending { it.rssBytes }.take(10)
+        }.getOrDefault(emptyList())
+
+        return MemoryDetail(
+            totalBytes = total.toMetric(),
+            availableBytes = avail.toMetric(),
+            usedBytes = used.toMetric(),
+            cachedBytes = procMem?.cachedBytes.toMetric(),
+            swapTotalBytes = procMem?.swapTotalBytes.toMetric(),
+            swapFreeBytes = procMem?.swapFreeBytes.toMetric(),
+            lowMemory = if (hasMemInfo) Metric.available(memInfo.lowMemory) else Metric.missing(),
+            topProcesses = topProcesses,
+        )
+    }
+
+    private fun storageSnapshot(): StorageDetail {
+        val mounts = readMountFsTypes()
+        val sm = context.getSystemService(StorageManager::class.java)
+        val volumes = runCatching {
+            sm?.storageVolumes.orEmpty().map { vol ->
+                val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) vol.directory else null
+                val path = dir?.absolutePath
+                val stats = dir?.let { runCatching { StatFs(it.absolutePath) }.getOrNull() }
+                val fsType = path?.let { p ->
+                    mounts.entries.firstOrNull { p.startsWith(it.key) }?.value
+                }
+                mapRawStorageVolume(
+                    RawStorageVolume(
+                        name = vol.getDescription(context).orEmpty().ifBlank { path ?: "Volume" },
+                        path = path,
+                        fsType = fsType,
+                        totalBytes = stats?.totalBytes ?: -1L,
+                        availableBytes = stats?.availableBytes ?: -1L,
+                        removable = vol.isRemovable,
+                        primary = vol.isPrimary,
+                    ),
+                )
+            }
+        }.getOrDefault(emptyList())
+
+        val fallback = if (volumes.isEmpty()) {
+            val dir = context.filesDir
+            val stats = runCatching { StatFs(dir.absolutePath) }.getOrNull()
+            listOf(
+                mapRawStorageVolume(
+                    RawStorageVolume(
+                        name = "Internal",
+                        path = dir.absolutePath,
+                        fsType = mounts["/data"],
+                        totalBytes = stats?.totalBytes ?: -1L,
+                        availableBytes = stats?.availableBytes ?: -1L,
+                        removable = false,
+                        primary = true,
+                    ),
+                ),
+            )
+        } else {
+            volumes
+        }
+        return StorageDetail(volumes = fallback)
+    }
+
+    private fun readMountFsTypes(): Map<String, String> = runCatching {
+        File("/proc/mounts").readLines()
+            .mapNotNull { line ->
+                val parts = line.split(' ')
+                if (parts.size >= 3) parts[1] to parts[2] else null
+            }
+            .sortedByDescending { it.first.length }
+            .toMap()
+    }.getOrDefault(emptyMap())
+
+    @Suppress("DEPRECATION")
+    private fun displaySnapshot(): DisplayDetail {
+        val dm = context.getSystemService(DisplayManager::class.java)
+        val display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: return mapRawDisplay(
+                RawDisplay(0, 0, 0, 0f, 0f, 0f, 0f, emptyList(), emptyList(), 0, null),
+            )
+        val metrics = DisplayMetrics()
+        display.getRealMetrics(metrics)
+        val activeMode = display.mode
+        val modes = display.supportedModes.map {
+            RawDisplayMode(it.physicalWidth, it.physicalHeight, it.refreshRate)
+        }
+        val hdrTypes = (display.hdrCapabilities?.supportedHdrTypes ?: intArrayOf()).map { type ->
+            when (type) {
+                Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "Dolby Vision"
+                Display.HdrCapabilities.HDR_TYPE_HDR10 -> "HDR10"
+                Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS -> "HDR10+"
+                Display.HdrCapabilities.HDR_TYPE_HLG -> "HLG"
+                else -> "HDR ($type)"
+            }
+        }
+        val cutoutRects = display.cutout?.boundingRects.orEmpty()
+        val cutoutSummary = if (cutoutRects.isNotEmpty()) {
+            val first = cutoutRects.first()
+            "${cutoutRects.size} area (${first.width()}×${first.height()} px)"
+        } else {
+            null
+        }
+        return mapRawDisplay(
+            RawDisplay(
+                widthPx = metrics.widthPixels,
+                heightPx = metrics.heightPixels,
+                densityDpi = metrics.densityDpi,
+                densityScale = metrics.density,
+                xdpi = metrics.xdpi,
+                ydpi = metrics.ydpi,
+                activeRefreshRateHz = activeMode?.refreshRate ?: display.refreshRate,
+                supportedModes = modes,
+                hdrTypes = hdrTypes,
+                cutoutCount = cutoutRects.size,
+                cutoutSummary = cutoutSummary,
+            ),
+        )
     }
 
     private fun Long?.toMetric(): Metric<Long> =

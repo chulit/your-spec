@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 (App shell Material You + Dashboard identity).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Memory membaca `ActivityManager.MemoryInfo` dan `/proc/meminfo` beserta daftar proses teratas.
-- [ ] Storage menampilkan semua volume dari `StorageManager`/`StatFs`.
-- [ ] Display menampilkan mode refresh yang didukung dan yang aktif, plus HDR dan cutout.
-- [ ] Setiap layar menampilkan status bila data tidak tersedia.
-- [ ] Unit test memverifikasi pemetaan model dari nilai mentah.
+- [x] Memory membaca `ActivityManager.MemoryInfo` dan `/proc/meminfo` beserta daftar proses teratas.
+- [x] Storage menampilkan semua volume dari `StorageManager`/`StatFs`.
+- [x] Display menampilkan mode refresh yang didukung dan yang aktif, plus HDR dan cutout.
+- [x] Setiap layar menampilkan status bila data tidak tersedia.
+- [x] Unit test memverifikasi pemetaan model dari nilai mentah.

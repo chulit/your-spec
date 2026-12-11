@@ -149,35 +149,18 @@ class GpuViewModelTest {
         assertTrue(!FakeDeviceRepository.sampleGpuDetail().isEmpty)
     }
 
-    private class ControllableRepository(initial: GpuDetail) : DeviceRepository {
+    private class ControllableRepository(initial: GpuDetail) :
+        DeviceRepository by FakeDeviceRepository() {
         private val detailFlow = MutableStateFlow(initial)
 
         fun emit(detail: GpuDetail) {
             detailFlow.value = detail
         }
 
-        override fun deviceIdentity(): Flow<DeviceIdentity> =
-            flowOf(FakeDeviceRepository.sampleIdentity())
-
-        override fun liveMetrics(): Flow<LiveMetrics> =
-            flowOf(FakeDeviceRepository.sampleLiveMetrics())
-
-        override fun cpuDetail(): Flow<CpuDetail> =
-            flowOf(FakeDeviceRepository.sampleCpuDetail())
-
         override fun gpuDetail(): Flow<GpuDetail> = detailFlow
     }
 
-    private class FailingRepository : DeviceRepository {
-        override fun deviceIdentity(): Flow<DeviceIdentity> =
-            flowOf(FakeDeviceRepository.sampleIdentity())
-
-        override fun liveMetrics(): Flow<LiveMetrics> =
-            flowOf(FakeDeviceRepository.sampleLiveMetrics())
-
-        override fun cpuDetail(): Flow<CpuDetail> =
-            flowOf(FakeDeviceRepository.sampleCpuDetail())
-
+    private class FailingRepository : DeviceRepository by FakeDeviceRepository() {
         override fun gpuDetail(): Flow<GpuDetail> = flow {
             throw IllegalStateException("sysfs tidak terbaca")
         }

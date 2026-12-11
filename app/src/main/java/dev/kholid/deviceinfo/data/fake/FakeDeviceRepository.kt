@@ -5,9 +5,15 @@ import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
 import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
+import dev.kholid.deviceinfo.domain.model.DisplayDetail
+import dev.kholid.deviceinfo.domain.model.DisplayModeInfo
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
+import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
+import dev.kholid.deviceinfo.domain.model.ProcessMemory
+import dev.kholid.deviceinfo.domain.model.StorageDetail
+import dev.kholid.deviceinfo.domain.model.StorageVolumeInfo
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
@@ -22,6 +28,9 @@ class FakeDeviceRepository(
     private val liveIntervalMillis: Long = 1_000L,
     private val cpuDetail: CpuDetail = sampleCpuDetail(),
     private val gpuDetail: GpuDetail = sampleGpuDetail(),
+    private val memoryDetail: MemoryDetail = sampleMemoryDetail(),
+    private val storageDetail: StorageDetail = sampleStorageDetail(),
+    private val displayDetail: DisplayDetail = sampleDisplayDetail(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -29,6 +38,12 @@ class FakeDeviceRepository(
     override fun cpuDetail(): Flow<CpuDetail> = flowOf(cpuDetail)
 
     override fun gpuDetail(): Flow<GpuDetail> = flowOf(gpuDetail)
+
+    override fun memoryDetail(): Flow<MemoryDetail> = flowOf(memoryDetail)
+
+    override fun storageDetail(): Flow<StorageDetail> = flowOf(storageDetail)
+
+    override fun displayDetail(): Flow<DisplayDetail> = flowOf(displayDetail)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -148,6 +163,52 @@ class FakeDeviceRepository(
             batteryTemperatureC = Metric.missing(),
             storageUsed = Metric.missing(),
             thermalStatus = Metric.missing(),
+        )
+
+        fun sampleMemoryDetail(): MemoryDetail = MemoryDetail(
+            totalBytes = Metric.available(12L * 1024 * 1024 * 1024),
+            availableBytes = Metric.available(4_800_000_000L),
+            usedBytes = Metric.available(7_200_000_000L),
+            cachedBytes = Metric.available(3_100_000_000L),
+            swapTotalBytes = Metric.available(4L * 1024 * 1024 * 1024),
+            swapFreeBytes = Metric.available(2L * 1024 * 1024 * 1024),
+            lowMemory = Metric.available(false),
+            topProcesses = listOf(
+                ProcessMemory(101, "dev.kholid.deviceinfo", 180_000_000L),
+                ProcessMemory(102, "com.android.systemui", 145_000_000L),
+            ),
+        )
+
+        fun sampleStorageDetail(): StorageDetail = StorageDetail(
+            volumes = listOf(
+                StorageVolumeInfo(
+                    name = "Penyimpanan internal",
+                    path = Metric.available("/storage/emulated/0"),
+                    fsType = Metric.available("fuse"),
+                    totalBytes = Metric.available(128_000_000_000L),
+                    usedBytes = Metric.available(80_000_000_000L),
+                    availableBytes = Metric.available(48_000_000_000L),
+                    removable = false,
+                    primary = true,
+                ),
+            ),
+        )
+
+        fun sampleDisplayDetail(): DisplayDetail = DisplayDetail(
+            widthPx = Metric.available(1080),
+            heightPx = Metric.available(2400),
+            densityDpi = Metric.available(420),
+            densityScale = Metric.available(2.625f),
+            sizeInches = Metric.available(6.67f),
+            activeRefreshRateHz = Metric.available(120f),
+            supportedModes = listOf(
+                DisplayModeInfo(1080, 2400, 60f, active = false),
+                DisplayModeInfo(1080, 2400, 120f, active = true),
+            ),
+            hdrSupported = true,
+            hdrTypes = listOf("HDR10", "HLG"),
+            hasCutout = true,
+            cutoutSummary = Metric.available("1 area (atas tengah)"),
         )
     }
 }

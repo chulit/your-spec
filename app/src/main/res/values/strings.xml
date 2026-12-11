@@ -56,6 +56,48 @@
     <string name="hardware_cpu_subtitle">Topologi, frekuensi, beban per core</string>
     <string name="hardware_gpu_title">GPU</string>
     <string name="hardware_gpu_subtitle">OpenGL ES, Vulkan, frekuensi</string>
+    <string name="hardware_memory_title">Memori</string>
+    <string name="hardware_memory_subtitle">RAM, swap, proses teratas</string>
+    <string name="hardware_storage_title">Penyimpanan</string>
+    <string name="hardware_storage_subtitle">Volume, filesystem, kapasitas</string>
+    <string name="hardware_display_title">Layar</string>
+    <string name="hardware_display_subtitle">Resolusi, refresh rate, HDR, cutout</string>
+
+    <string name="memory_title">Memori</string>
+    <string name="memory_ram_title">Penggunaan RAM</string>
+    <string name="memory_total">Total RAM</string>
+    <string name="memory_used">Terpakai</string>
+    <string name="memory_available">Tersedia</string>
+    <string name="memory_cached">Cache</string>
+    <string name="memory_swap_total">Total swap</string>
+    <string name="memory_swap_free">Swap bebas</string>
+    <string name="memory_low">Memori rendah</string>
+    <string name="memory_processes_title">Proses teratas</string>
+
+    <string name="storage_title">Penyimpanan</string>
+    <string name="storage_total">Total</string>
+    <string name="storage_used">Terpakai</string>
+    <string name="storage_available">Tersedia</string>
+    <string name="storage_fs">Filesystem</string>
+    <string name="storage_path">Jalur</string>
+    <string name="storage_removable_yes">Dapat dilepas</string>
+    <string name="storage_removable_no">Penyimpanan internal</string>
+
+    <string name="display_title">Layar</string>
+    <string name="display_panel_title">Spesifikasi panel</string>
+    <string name="display_resolution">Resolusi</string>
+    <string name="display_density">Kepadatan</string>
+    <string name="display_size">Ukuran layar</string>
+    <string name="display_refresh">Refresh rate aktif</string>
+    <string name="display_hdr">Dukungan HDR</string>
+    <string name="display_hdr_none">Tidak didukung</string>
+    <string name="display_cutout">Cutout / notch</string>
+    <string name="display_cutout_none">Tidak ada</string>
+    <string name="display_modes_title">Mode tampilan didukung</string>
+    <string name="display_mode_active">Aktif</string>
+
+    <string name="status_yes">Ya</string>
+    <string name="status_no">Tidak</string>
 
     <string name="gpu_title">GPU</string>
     <string name="gpu_gl_title">OpenGL ES</string>

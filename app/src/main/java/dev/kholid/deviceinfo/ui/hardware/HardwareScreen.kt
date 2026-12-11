@@ -25,13 +25,16 @@ import dev.kholid.deviceinfo.R
 fun HardwareRoute(
     onCpuClick: () -> Unit,
     onGpuClick: () -> Unit,
+    onMemoryClick: () -> Unit,
+    onStorageClick: () -> Unit,
+    onDisplayClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
             text = stringResource(R.string.hardware_title),
@@ -47,6 +50,21 @@ fun HardwareRoute(
             title = stringResource(R.string.hardware_gpu_title),
             subtitle = stringResource(R.string.hardware_gpu_subtitle),
             onClick = onGpuClick,
+        )
+        HardwareEntry(
+            title = stringResource(R.string.hardware_memory_title),
+            subtitle = stringResource(R.string.hardware_memory_subtitle),
+            onClick = onMemoryClick,
+        )
+        HardwareEntry(
+            title = stringResource(R.string.hardware_storage_title),
+            subtitle = stringResource(R.string.hardware_storage_subtitle),
+            onClick = onStorageClick,
+        )
+        HardwareEntry(
+            title = stringResource(R.string.hardware_display_title),
+            subtitle = stringResource(R.string.hardware_display_subtitle),
+            onClick = onDisplayClick,
         )
     }
 }

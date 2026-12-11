@@ -20,8 +20,11 @@ import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
 import dev.kholid.deviceinfo.ui.dashboard.DashboardRoute
 import dev.kholid.deviceinfo.ui.hardware.CpuRoute
+import dev.kholid.deviceinfo.ui.hardware.DisplayRoute
 import dev.kholid.deviceinfo.ui.hardware.GpuRoute
 import dev.kholid.deviceinfo.ui.hardware.HardwareRoute
+import dev.kholid.deviceinfo.ui.hardware.MemoryRoute
+import dev.kholid.deviceinfo.ui.hardware.StorageRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
 
 @Composable
@@ -70,6 +73,9 @@ fun MainScreen(
                 HardwareRoute(
                     onCpuClick = { navController.navigate("hardware/cpu") },
                     onGpuClick = { navController.navigate("hardware/gpu") },
+                    onMemoryClick = { navController.navigate("hardware/memory") },
+                    onStorageClick = { navController.navigate("hardware/storage") },
+                    onDisplayClick = { navController.navigate("hardware/display") },
                 )
             }
             composable("hardware/cpu") {
@@ -80,6 +86,24 @@ fun MainScreen(
             }
             composable("hardware/gpu") {
                 GpuRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("hardware/memory") {
+                MemoryRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("hardware/storage") {
+                StorageRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("hardware/display") {
+                DisplayRoute(
                     repository = repository,
                     onBack = { navController.popBackStack() },
                 )
