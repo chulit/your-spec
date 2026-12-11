@@ -54,11 +54,16 @@ jobs:
           SEMVER=$(bash scripts/semver.sh)
           VERSION="v${SEMVER}"
           echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk "YourSpec-${VERSION}.apk"
-          else
-            cp app/build/outputs/apk/release/app-release-unsigned.apk "YourSpec-${VERSION}-unsigned.apk"
-          fi
+          mkdir -p release-apks
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            SIGNED="app/build/outputs/apk/release/app-${abi}-release.apk"
+            UNSIGNED="app/build/outputs/apk/release/app-${abi}-release-unsigned.apk"
+            if [ -f "$SIGNED" ]; then
+              cp "$SIGNED" "release-apks/YourSpec-${VERSION}-${abi}.apk"
+            elif [ -f "$UNSIGNED" ]; then
+              cp "$UNSIGNED" "release-apks/YourSpec-${VERSION}-${abi}-unsigned.apk"
+            fi
+          done
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -66,4 +71,4 @@ jobs:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || steps.version.outputs.tag }}
           name: YourSpec ${{ github.ref_type == 'tag' && github.ref_name || steps.version.outputs.tag }}
           generate_release_notes: true
-          files: YourSpec-*.apk
+          files: release-apks/*.apk

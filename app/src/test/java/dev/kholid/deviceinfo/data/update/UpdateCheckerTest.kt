@@ -39,4 +39,21 @@ class UpdateCheckerTest {
         assertEquals("yourspec-v0.1.28-release.apk", release?.apkFileName)
         assertTrue(release?.apkDownloadUrl?.endsWith(".apk") == true)
     }
+
+    @Test
+    fun selectsMatchingAbiApkOrFallsBackToUniversal() {
+        val urls = listOf(
+            "https://example.com/YourSpec-v0.27.0-armeabi-v7a.apk",
+            "https://example.com/YourSpec-v0.27.0-arm64-v8a.apk",
+            "https://example.com/YourSpec-v0.27.0-universal.apk",
+        )
+        assertEquals(
+            "https://example.com/YourSpec-v0.27.0-arm64-v8a.apk",
+            selectBestApkUrl(urls, listOf("arm64-v8a", "armeabi-v7a")),
+        )
+        assertEquals(
+            "https://example.com/YourSpec-v0.27.0-universal.apk",
+            selectBestApkUrl(urls, listOf("mips64")),
+        )
+    }
 }

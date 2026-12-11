@@ -2,6 +2,7 @@ package dev.kholid.deviceinfo.data.update
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.core.content.FileProvider
 import dev.kholid.deviceinfo.data.local.AppErrorLog
 import kotlinx.coroutines.CoroutineDispatcher
@@ -56,13 +57,17 @@ private fun extractJsonString(json: String, key: String): String? {
         .replace("\\/", "/")
 }
 
-fun parseGitHubReleaseJson(json: String): ReleaseInfo? {
+fun parseGitHubReleaseJson(
+    json: String,
+    supportedAbis: List<String> = emptyList(),
+): ReleaseInfo? {
     val tag = extractJsonString(json, "tag_name")?.trim().orEmpty()
     if (tag.isEmpty()) return null
     val body = extractJsonString(json, "body")?.trim().orEmpty()
     val htmlUrl = extractJsonString(json, "html_url").orEmpty()
     val apkUrlRegex = Regex(""""browser_download_url"\s*:\s*"([^"]+\.apk)"""", RegexOption.IGNORE_CASE)
-    val apkUrl = apkUrlRegex.find(json)?.groupValues?.getOrNull(1)
+    val allApkUrls = apkUrlRegex.findAll(json).map { it.groupValues[1] }.toList()
+    val apkUrl = selectBestApkUrl(allApkUrls, supportedAbis)
     val apkName = apkUrl?.substringAfterLast('/')
     return ReleaseInfo(
         tagName = tag,
@@ -72,6 +77,15 @@ fun parseGitHubReleaseJson(json: String): ReleaseInfo? {
         apkFileName = apkName,
         htmlUrl = htmlUrl,
     )
+}
+
+fun selectBestApkUrl(urls: List<String>, supportedAbis: List<String>): String? {
+    if (urls.isEmpty()) return null
+    for (abi in supportedAbis) {
+        val match = urls.firstOrNull { it.contains(abi, ignoreCase = true) }
+        if (match != null) return match
+    }
+    return urls.firstOrNull { it.contains("universal", ignoreCase = true) } ?: urls.first()
 }
 
 interface AppUpdater {
@@ -112,7 +126,7 @@ class GitHubAppUpdater(
                     return@withContext UpdateCheckResult.Error(msg)
                 }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val release = parseGitHubReleaseJson(body)
+                val release = parseGitHubReleaseJson(body, Build.SUPPORTED_ABIS.toList())
                     ?: run {
                         val msg = "Format rilis GitHub tidak valid"
                         AppErrorLog.record("Updater", msg, extra = "URL: $url")
