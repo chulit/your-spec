@@ -31,7 +31,10 @@ import dev.kholid.deviceinfo.ui.hardware.SensorsRoute
 import dev.kholid.deviceinfo.ui.hardware.StorageRoute
 import dev.kholid.deviceinfo.ui.hardware.ThermalRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
+import dev.kholid.deviceinfo.ui.tools.ExportDataRoute
 import dev.kholid.deviceinfo.ui.tools.GpsStatusRoute
+import dev.kholid.deviceinfo.ui.tools.LogcatRoute
+import dev.kholid.deviceinfo.ui.tools.ManifestExplorerRoute
 import dev.kholid.deviceinfo.ui.tools.NetworkMapperRoute
 import dev.kholid.deviceinfo.ui.tools.NetworkUsageRoute
 import dev.kholid.deviceinfo.ui.tools.NetworkUtilitiesRoute
@@ -220,23 +223,24 @@ fun MainScreen(
                     onBack = { navController.popBackStack() },
                 )
             }
-            ToolEntry.entries
-                .filter {
-                    it != ToolEntry.PERMISSIONS_EXPLORER &&
-                        it != ToolEntry.SCREEN_TIME &&
-                        it != ToolEntry.NETWORK_USAGE &&
-                        it != ToolEntry.TASK_MANAGER &&
-                        it != ToolEntry.WAKELOCKS &&
-                        it != ToolEntry.NETWORK_MAPPER &&
-                        it != ToolEntry.NETWORK_UTILITIES &&
-                        it != ToolEntry.WIFI_SCANNER &&
-                        it != ToolEntry.GPS_STATUS
-                }
-                .forEach { entry ->
-                    composable(entry.route) {
-                        PlaceholderScreen(entry.titleRes, entry.subtitleRes)
-                    }
-                }
+            composable(ToolEntry.LOGCAT.route) {
+                LogcatRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ToolEntry.MANIFEST_EXPLORER.route) {
+                ManifestExplorerRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(ToolEntry.EXPORT_DATA.route) {
+                ExportDataRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable(TopLevelDestination.BENCHMARK.route) {
                 PlaceholderScreen(R.string.benchmark_title, R.string.benchmark_body)
             }

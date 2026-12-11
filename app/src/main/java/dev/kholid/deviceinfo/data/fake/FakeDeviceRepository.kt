@@ -1,6 +1,9 @@
 package dev.kholid.deviceinfo.data.fake
 
+import dev.kholid.deviceinfo.data.system.buildExportDocument
+import dev.kholid.deviceinfo.data.system.parseLogcatLines
 import dev.kholid.deviceinfo.domain.model.AlarmInfo
+import dev.kholid.deviceinfo.domain.model.AppManifestInfo
 import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.AppUsage
@@ -17,6 +20,8 @@ import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
 import dev.kholid.deviceinfo.domain.model.DisplayModeInfo
+import dev.kholid.deviceinfo.domain.model.ExportDocument
+import dev.kholid.deviceinfo.domain.model.ExportFormat
 import dev.kholid.deviceinfo.domain.model.GnssInfo
 import dev.kholid.deviceinfo.domain.model.GnssSatellite
 import dev.kholid.deviceinfo.domain.model.GpuDetail
@@ -24,6 +29,9 @@ import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.LanDevice
 import dev.kholid.deviceinfo.domain.model.LanScanResult
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
+import dev.kholid.deviceinfo.domain.model.LogEntry
+import dev.kholid.deviceinfo.domain.model.LogLevel
+import dev.kholid.deviceinfo.domain.model.LogcatFilter
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.NetworkProbeRequest
@@ -82,6 +90,8 @@ class FakeDeviceRepository(
     private val probeResult: NetworkProbeResult = NetworkProbeResult(true, "64 bytes from 1.1.1.1: time=12 ms", 12L),
     private val nearbyWifiList: Metric<List<WifiNetwork>> = Metric.available(sampleNearbyWifi()),
     private val gnssInfo: Metric<GnssInfo> = Metric.available(sampleGnss()),
+    private val logEntries: List<LogEntry> = sampleLogs(),
+    private val manifestList: List<AppManifestInfo> = sampleManifests(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -143,6 +153,19 @@ class FakeDeviceRepository(
     override fun nearbyWifi(): Flow<Metric<List<WifiNetwork>>> = flowOf(nearbyWifiList)
 
     override fun gnssStatus(): Flow<Metric<GnssInfo>> = flowOf(gnssInfo)
+
+    override suspend fun readLogcat(filter: LogcatFilter): List<LogEntry> {
+        val query = filter.tagQuery.trim()
+        return logEntries
+            .filter { it.level.ordinal >= filter.minLevel.ordinal }
+            .filter { query.isEmpty() || it.tag.contains(query, ignoreCase = true) }
+            .take(filter.maxLines)
+    }
+
+    override fun inspectManifests(): Flow<List<AppManifestInfo>> = flowOf(manifestList)
+
+    override suspend fun exportSnapshot(format: ExportFormat): ExportDocument =
+        buildExportDocument(format, identity, liveSnapshots.firstOrNull() ?: sampleLiveMetrics())
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -476,6 +499,23 @@ class FakeDeviceRepository(
             satellites = listOf(
                 GnssSatellite(1, "GPS", 36.0f, true),
                 GnssSatellite(12, "Galileo", 32.5f, true),
+            ),
+        )
+
+        fun sampleLogs(): List<LogEntry> = listOf(
+            LogEntry("12-11 10:00:00.100", 1000, LogLevel.INFO, "DeviceInfo", "Dashboard started"),
+            LogEntry("12-11 10:00:01.200", 1000, LogLevel.WARN, "Thermal", "Temp 41.0 C"),
+        )
+
+        fun sampleManifests(): List<AppManifestInfo> = listOf(
+            AppManifestInfo(
+                packageName = "dev.kholid.deviceinfo",
+                appName = "DeviceInfo",
+                versionName = "0.1.0",
+                activities = listOf(".MainActivity"),
+                services = listOf(".MonitorService"),
+                receivers = listOf(".WidgetReceiver"),
+                permissions = listOf("android.permission.ACCESS_WIFI_STATE"),
             ),
         )
     }

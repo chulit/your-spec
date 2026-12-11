@@ -69,6 +69,7 @@ import dev.kholid.deviceinfo.data.system.parseDumpsysAlarms
 import dev.kholid.deviceinfo.data.system.parseDumpsysPowerWakelocks
 import dev.kholid.deviceinfo.data.system.parseDumpsysServices
 import dev.kholid.deviceinfo.data.system.parseFrequencyKHz
+import dev.kholid.deviceinfo.data.system.parseLogcatLines
 import dev.kholid.deviceinfo.data.system.parsePerCoreCpuTimes
 import dev.kholid.deviceinfo.data.system.parsePowerSupplySysfs
 import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
@@ -81,6 +82,7 @@ import dev.kholid.deviceinfo.data.system.RawDisplayMode
 import dev.kholid.deviceinfo.data.system.RawSensor
 import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.RawUsbDevice
+import dev.kholid.deviceinfo.data.system.buildExportDocument
 import dev.kholid.deviceinfo.data.system.categorizePermission
 import dev.kholid.deviceinfo.data.system.constellationName
 import dev.kholid.deviceinfo.data.system.cpuLoad
@@ -103,6 +105,7 @@ import dev.kholid.deviceinfo.data.system.parseThermalZones
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
 import dev.kholid.deviceinfo.data.system.sanitizeHost
+import dev.kholid.deviceinfo.domain.model.AppManifestInfo
 import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.AppUsage
@@ -118,13 +121,17 @@ import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
+import dev.kholid.deviceinfo.domain.model.ExportDocument
+import dev.kholid.deviceinfo.domain.model.ExportFormat
 import dev.kholid.deviceinfo.domain.model.GnssInfo
 import dev.kholid.deviceinfo.domain.model.GnssSatellite
 import dev.kholid.deviceinfo.domain.model.GpuDetail
-import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.LanDevice
 import dev.kholid.deviceinfo.domain.model.LanScanResult
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
+import dev.kholid.deviceinfo.domain.model.LogEntry
+import dev.kholid.deviceinfo.domain.model.LogcatFilter
+import dev.kholid.deviceinfo.domain.model.GrantedPermission
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.NetworkProbeRequest
@@ -901,6 +908,42 @@ class AndroidDeviceRepository(
             }
         }
     }
+
+    override suspend fun readLogcat(filter: LogcatFilter): List<LogEntry> =
+        withContext(ioDispatcher) {
+            val res = shellExecutor.run("logcat -d -t 400 -v threadtime")
+            parseLogcatLines(res.output, filter)
+        }
+
+    @Suppress("DEPRECATION")
+    override fun inspectManifests(): Flow<List<AppManifestInfo>> = flow {
+        val pm = context.packageManager
+        val flags = PackageManager.GET_ACTIVITIES or
+            PackageManager.GET_SERVICES or
+            PackageManager.GET_RECEIVERS or
+            PackageManager.GET_PERMISSIONS
+        val packages = runCatching { pm.getInstalledPackages(flags) }.getOrDefault(emptyList())
+        val mapped = packages.map { pkg ->
+            val label = pkg.applicationInfo?.loadLabel(pm)?.toString().orEmpty().ifBlank { pkg.packageName }
+            AppManifestInfo(
+                packageName = pkg.packageName,
+                appName = label,
+                versionName = pkg.versionName,
+                activities = pkg.activities?.map { it.name }.orEmpty(),
+                services = pkg.services?.map { it.name }.orEmpty(),
+                receivers = pkg.receivers?.map { it.name }.orEmpty(),
+                permissions = pkg.requestedPermissions?.toList().orEmpty(),
+            )
+        }.sortedBy { it.appName.lowercase() }
+        emit(mapped)
+    }.flowOn(ioDispatcher)
+
+    override suspend fun exportSnapshot(format: ExportFormat): ExportDocument =
+        withContext(ioDispatcher) {
+            val prev = cpuTimesReader()
+            val curr = cpuTimesReader()
+            buildExportDocument(format, loadIdentity(), snapshot(prev, curr))
+        }
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()

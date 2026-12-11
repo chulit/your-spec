@@ -1,5 +1,6 @@
 package dev.kholid.deviceinfo.domain.repository
 
+import dev.kholid.deviceinfo.domain.model.AppManifestInfo
 import dev.kholid.deviceinfo.domain.model.AppNetworkUsage
 import dev.kholid.deviceinfo.domain.model.AppPermissions
 import dev.kholid.deviceinfo.domain.model.AppUsage
@@ -11,10 +12,14 @@ import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.DisplayDetail
+import dev.kholid.deviceinfo.domain.model.ExportDocument
+import dev.kholid.deviceinfo.domain.model.ExportFormat
 import dev.kholid.deviceinfo.domain.model.GnssInfo
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LanScanResult
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
+import dev.kholid.deviceinfo.domain.model.LogEntry
+import dev.kholid.deviceinfo.domain.model.LogcatFilter
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.NetworkProbeRequest
@@ -81,4 +86,10 @@ interface DeviceRepository {
     fun nearbyWifi(): Flow<Metric<List<WifiNetwork>>>
 
     fun gnssStatus(): Flow<Metric<GnssInfo>>
+
+    suspend fun readLogcat(filter: LogcatFilter): List<LogEntry>
+
+    fun inspectManifests(): Flow<List<AppManifestInfo>>
+
+    suspend fun exportSnapshot(format: ExportFormat): ExportDocument
 }

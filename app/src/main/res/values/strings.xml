@@ -155,6 +155,12 @@
     <string name="gps_list_title">Daftar satelit</string>
     <string name="location_permission_guide">Izin lokasi diperlukan untuk memindai Wi-Fi sekitar dan membaca status satelit GNSS.</string>
 
+    <string name="logcat_tag_filter">Filter tag</string>
+    <string name="logcat_empty">Tidak ada entri log yang cocok</string>
+    <string name="action_refresh">Segarkan</string>
+    <string name="export_save_button">Simpan ke perangkat</string>
+    <string name="export_saved_notice">File berhasil disimpan</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

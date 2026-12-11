@@ -4,10 +4,10 @@
 
 **Blocked by:** 11 (Tools hub + Permissions Explorer).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Logcat terbaca dengan filter dan dibatasi ukurannya.
-- [ ] Manifest aplikasi lain menampilkan komponen dan izin.
-- [ ] Ekspor menghasilkan file JSON/CSV valid di lokasi pilihan pengguna.
-- [ ] Tidak ada data yang dikirim ke jaringan.
-- [ ] Unit test memverifikasi format ekspor dan filter log.
+- [x] Logcat terbaca dengan filter dan dibatasi ukurannya.
+- [x] Manifest aplikasi lain menampilkan komponen dan izin.
+- [x] Ekspor menghasilkan file JSON/CSV valid di lokasi pilihan pengguna.
+- [x] Tidak ada data yang dikirim ke jaringan.
+- [x] Unit test memverifikasi format ekspor dan filter log.
