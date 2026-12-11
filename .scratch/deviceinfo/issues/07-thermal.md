@@ -4,10 +4,10 @@
 
 **Blocked by:** 02 (Dashboard live metrics & health ring).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Status thermal dan headroom terbaca dari `PowerManager`.
-- [ ] Daftar zona thermal beserta tipe dan suhu terbaca dari sysfs.
-- [ ] Peringatan muncul ketika status/suhu melewati ambang.
-- [ ] Data yang tidak tersedia ditandai, bukan diisi nol.
-- [ ] Unit test memverifikasi pemetaan status dan ambang peringatan.
+- [x] Status thermal dan headroom terbaca dari `PowerManager`.
+- [x] Daftar zona thermal beserta tipe dan suhu terbaca dari sysfs.
+- [x] Peringatan muncul ketika status/suhu melewati ambang.
+- [x] Data yang tidak tersedia ditandai, bukan diisi nol.
+- [x] Unit test memverifikasi pemetaan status dan ambang peringatan.

@@ -10,6 +10,7 @@ import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.StorageDetail
+import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import kotlinx.coroutines.flow.Flow
 
 interface DeviceRepository {
@@ -30,4 +31,6 @@ interface DeviceRepository {
     fun batteryDetail(): Flow<BatteryDetail>
 
     fun batteryHistory(range: BatteryTimeRange): Flow<List<BatterySample>>
+
+    fun thermalDetail(): Flow<ThermalDetail>
 }

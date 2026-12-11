@@ -64,6 +64,15 @@
     <string name="hardware_display_subtitle">Resolusi, refresh rate, HDR, cutout</string>
     <string name="hardware_battery_title">Baterai</string>
     <string name="hardware_battery_subtitle">Level, suhu, kapasitas, histori</string>
+    <string name="hardware_thermal_title">Thermal</string>
+    <string name="hardware_thermal_subtitle">Status, headroom, zona suhu</string>
+
+    <string name="thermal_title">Thermal</string>
+    <string name="thermal_warning_banner">Peringatan: suhu atau status thermal tinggi terdeteksi</string>
+    <string name="thermal_summary_title">Ringkasan thermal</string>
+    <string name="thermal_status">Status</string>
+    <string name="thermal_headroom">Headroom</string>
+    <string name="thermal_zones_title">Zona suhu</string>
 
     <string name="battery_title">Baterai</string>
     <string name="battery_status_title">Status &amp; kesehatan</string>

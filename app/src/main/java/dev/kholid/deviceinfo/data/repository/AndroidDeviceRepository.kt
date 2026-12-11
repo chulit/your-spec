@@ -32,10 +32,12 @@ import dev.kholid.deviceinfo.data.system.RawDisplay
 import dev.kholid.deviceinfo.data.system.RawDisplayMode
 import dev.kholid.deviceinfo.data.system.RawStorageVolume
 import dev.kholid.deviceinfo.data.system.cpuLoad
+import dev.kholid.deviceinfo.data.system.isThermalWarningActive
 import dev.kholid.deviceinfo.data.system.mapRawDisplay
 import dev.kholid.deviceinfo.data.system.mapRawStorageVolume
 import dev.kholid.deviceinfo.data.system.parseCpuTimes
 import dev.kholid.deviceinfo.data.system.parseProcMemInfo
+import dev.kholid.deviceinfo.data.system.parseThermalZones
 import dev.kholid.deviceinfo.data.system.probeGlEs
 import dev.kholid.deviceinfo.data.system.readGpuSysfs
 import dev.kholid.deviceinfo.domain.model.BatteryDetail
@@ -54,6 +56,7 @@ import dev.kholid.deviceinfo.domain.model.MemoryDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.ProcessMemory
 import dev.kholid.deviceinfo.domain.model.StorageDetail
+import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
@@ -201,6 +204,15 @@ class AndroidDeviceRepository(
         val sinceMs = wallClockMillis() - range.durationMs
         return batteryStore.observeSince(sinceMs).flowOn(ioDispatcher)
     }
+
+    override fun thermalDetail(): Flow<ThermalDetail> = flow {
+        var nextSampleAt = elapsedRealtime()
+        while (currentCoroutineContext().isActive) {
+            emit(thermalSnapshot())
+            nextSampleAt += sampleIntervalMillis
+            delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
+        }
+    }.flowOn(ioDispatcher)
 
     private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
         val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()
@@ -515,6 +527,31 @@ class AndroidDeviceRepository(
             designCapacityMah = sysfs.designCapacityMah?.let { Metric.available(it) } ?: Metric.missing(),
             measuredCapacityMah = sysfs.measuredCapacityMah?.let { Metric.available(it) } ?: Metric.missing(),
             cycleCount = cycleCount?.let { Metric.available(it) } ?: Metric.missing(),
+        )
+    }
+
+    private fun thermalSnapshot(): ThermalDetail {
+        val pm = context.getSystemService(PowerManager::class.java)
+        val status = readMetric { thermalStatus() }
+        val headroom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            readMetric {
+                pm?.getThermalHeadroom(10)?.takeIf { !it.isNaN() && it >= 0f }
+            }
+        } else {
+            Metric.missing()
+        }
+        val zoneDirs = runCatching {
+            File("/sys/class/thermal")
+                .listFiles { file -> file.isDirectory && file.name.startsWith("thermal_zone") }
+                .orEmpty()
+                .map { it.absolutePath }
+        }.getOrDefault(emptyList())
+        val zones = parseThermalZones(zoneDirs, sysfsReadFile)
+        return ThermalDetail(
+            status = status,
+            headroom = headroom,
+            zones = zones,
+            warningActive = isThermalWarningActive(status.value, zones),
         )
     }
 

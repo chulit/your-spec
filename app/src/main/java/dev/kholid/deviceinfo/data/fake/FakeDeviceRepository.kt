@@ -17,7 +17,9 @@ import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.ProcessMemory
 import dev.kholid.deviceinfo.domain.model.StorageDetail
 import dev.kholid.deviceinfo.domain.model.StorageVolumeInfo
+import dev.kholid.deviceinfo.domain.model.ThermalDetail
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
+import dev.kholid.deviceinfo.domain.model.ThermalZone
 import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.delay
@@ -36,6 +38,7 @@ class FakeDeviceRepository(
     private val displayDetail: DisplayDetail = sampleDisplayDetail(),
     private val batteryDetail: BatteryDetail = sampleBatteryDetail(),
     private val batterySamples: List<BatterySample> = sampleBatteryHistory(),
+    private val thermalDetail: ThermalDetail = sampleThermalDetail(),
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flowOf(identity)
@@ -57,6 +60,8 @@ class FakeDeviceRepository(
         val since = now - range.durationMs
         return flowOf(batterySamples.filter { it.timestampMs >= since })
     }
+
+    override fun thermalDetail(): Flow<ThermalDetail> = flowOf(thermalDetail)
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         liveSnapshots.forEachIndexed { index, snapshot ->
@@ -246,5 +251,15 @@ class FakeDeviceRepository(
                 BatterySample(now, 82, 34.5f, -380_000),
             )
         }
+
+        fun sampleThermalDetail(): ThermalDetail = ThermalDetail(
+            status = Metric.available(ThermalStatus.NONE),
+            headroom = Metric.available(0.85f),
+            zones = listOf(
+                ThermalZone("thermal_zone0", Metric.available("cpu-0-0"), Metric.available(38.2f)),
+                ThermalZone("thermal_zone1", Metric.available("gpu-0"), Metric.available(37.5f)),
+            ),
+            warningActive = false,
+        )
     }
 }
