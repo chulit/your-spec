@@ -5,20 +5,37 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import dev.kholid.deviceinfo.data.SystemPropertyReader
+import dev.kholid.deviceinfo.data.system.CpuPolicyReading
 import dev.kholid.deviceinfo.data.system.CpuTimes
+import dev.kholid.deviceinfo.data.system.GlInfo
+import dev.kholid.deviceinfo.data.system.formatVulkanVersion
+import dev.kholid.deviceinfo.data.system.highestSupportedVulkanVersion
+import dev.kholid.deviceinfo.data.system.parseFrequencyKHz
+import dev.kholid.deviceinfo.data.system.parsePerCoreCpuTimes
+import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
+import dev.kholid.deviceinfo.data.system.parseRelatedCpus
 import dev.kholid.deviceinfo.data.system.cpuLoad
 import dev.kholid.deviceinfo.data.system.parseCpuTimes
+import dev.kholid.deviceinfo.data.system.probeGlEs
+import dev.kholid.deviceinfo.data.system.readGpuSysfs
+import dev.kholid.deviceinfo.domain.model.CpuCluster
+import dev.kholid.deviceinfo.domain.model.CpuClusterType
+import dev.kholid.deviceinfo.domain.model.CpuCore
+import dev.kholid.deviceinfo.domain.model.CpuDetail
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
+import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
+import dev.kholid.deviceinfo.domain.model.VulkanDevice
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,6 +62,25 @@ class AndroidDeviceRepository(
             stats.totalBytes to stats.availableBytes
         }.getOrNull()
     },
+    private val cpuSysfs: File = File("/sys/devices/system/cpu"),
+    private val cpuInfoReader: () -> String? = {
+        runCatching { File("/proc/cpuinfo").readText() }.getOrNull()
+    },
+    private val coreTimesReader: () -> Map<Int, CpuTimes> = {
+        runCatching { parsePerCoreCpuTimes(File("/proc/stat").readText()) }.getOrDefault(emptyMap())
+    },
+    private val glProbe: () -> GlInfo? = ::probeGlEs,
+    private val sysfsReadFile: (String) -> String? = { path ->
+        runCatching {
+            File(path).takeIf { it.isFile && it.canRead() }?.readText()?.trim()
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    },
+    private val vulkanSupported: (Int) -> Boolean = { version ->
+        context.packageManager.hasSystemFeature(
+            PackageManager.FEATURE_VULKAN_HARDWARE_VERSION,
+            version,
+        )
+    },
 ) : DeviceRepository {
 
     override fun deviceIdentity(): Flow<DeviceIdentity> = flow {
@@ -62,6 +98,178 @@ class AndroidDeviceRepository(
             previous = current
         }
     }.flowOn(ioDispatcher)
+
+    override fun cpuDetail(): Flow<CpuDetail> = flow {
+        val info = cpuInfoReader()?.let(::parseProcCpuInfo)
+        var previous = coreTimesReader()
+        var nextSampleAt = elapsedRealtime()
+        while (currentCoroutineContext().isActive) {
+            // Delay first, then sample: the load is a delta over the interval,
+            // so sampling immediately after `previous` would divide by a
+            // near-zero delta and spike to 0% or 100% on first paint.
+            nextSampleAt += sampleIntervalMillis
+            delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
+            val current = coreTimesReader()
+            emit(cpuSnapshot(info = info, policies = readPolicies(), previous = previous, current = current))
+            previous = current
+        }
+    }.flowOn(ioDispatcher)
+
+    override fun gpuDetail(): Flow<GpuDetail> = flow {
+        // EGL probing needs a GL context and is comparatively expensive,
+        // so it runs once; only the cheap sysfs freq/util reads repeat.
+        val gl = glProbe()
+        val vulkanVersion = highestSupportedVulkanVersion(vulkanSupported)
+        var nextSampleAt = elapsedRealtime()
+        while (currentCoroutineContext().isActive) {
+            emit(gpuSnapshot(gl = gl, vulkanVersion = vulkanVersion))
+            nextSampleAt += sampleIntervalMillis
+            delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
+        }
+    }.flowOn(ioDispatcher)
+
+    private fun gpuSnapshot(gl: GlInfo?, vulkanVersion: Int?): GpuDetail {
+        val sysfs = runCatching { readGpuSysfs(sysfsReadFile) }.getOrNull()
+        return GpuDetail(
+            vendor = gl?.vendor.toMetric(),
+            renderer = gl?.renderer.toMetric(),
+            glVersion = gl?.version.toMetric(),
+            shadingLanguageVersion = gl?.shadingLanguageVersion.toMetric(),
+            extensions = gl?.extensions?.takeIf { it.isNotEmpty() }?.let { Metric.available(it) }
+                ?: Metric.missing(),
+            vulkanSupported = vulkanVersion != null,
+            vulkanApiVersion = vulkanVersion?.let(::formatVulkanVersion).toMetric(),
+            vulkanDevices = vulkanVersion?.let { version ->
+                // No public Java API enumerates Vulkan physical devices;
+                // the single device is the same physical GPU the GL
+                // renderer string already names.
+                Metric.available(
+                    listOf(
+                        VulkanDevice(
+                            name = gl?.renderer ?: "Perangkat Vulkan",
+                            apiVersion = formatVulkanVersion(version),
+                        ),
+                    ),
+                )
+            } ?: Metric.missing(),
+            currentFreqHz = sysfs?.currentFreqHz.toMetric(),
+            minFreqHz = sysfs?.minFreqHz.toMetric(),
+            maxFreqHz = sysfs?.maxFreqHz.toMetric(),
+            utilization = sysfs?.utilization.toMetric(),
+        )
+    }
+
+    private fun cpuSnapshot(
+        info: dev.kholid.deviceinfo.data.system.ProcCpuInfo?,
+        policies: List<CpuPolicyReading>,
+        previous: Map<Int, CpuTimes>,
+        current: Map<Int, CpuTimes>,
+    ): CpuDetail {
+        val effectivePolicies = policies.ifEmpty {
+            listOf(
+                CpuPolicyReading(
+                    coreIds = listOf(0),
+                    governor = null,
+                    minFreqKHz = null,
+                    maxFreqKHz = null,
+                    currentFreqKHz = null,
+                ),
+            )
+        }
+        val types = clusterTypes(effectivePolicies)
+        val coreCount = listOfNotNull(
+            info?.coreCount,
+            effectivePolicies.maxOfOrNull { it.coreIds.maxOrNull() ?: -1 }?.plus(1),
+        ).maxOrNull() ?: 0
+
+        val clusters = effectivePolicies.map { policy ->
+            val type = types.getValue(policy.coreIds.firstOrNull() ?: 0)
+            val currents = policy.coreIds.mapNotNull { coreFreq(it)?.first }
+            CpuCluster(
+                type = type,
+                coreIds = policy.coreIds,
+                governor = policy.governor.toMetric(),
+                minFreqKHz = policy.minFreqKHz.toMetric(),
+                maxFreqKHz = policy.maxFreqKHz.toMetric(),
+                currentFreqKHz = (policy.currentFreqKHz ?: currents.maxOrNull()).toMetric(),
+            )
+        }
+
+        val cores = (0 until coreCount).map { id ->
+            val policy = effectivePolicies.firstOrNull { id in it.coreIds }
+            val (coreCurrent, coreMin, coreMax) = coreFreq(id) ?: Triple(null, null, null)
+            // Newer kernels only expose the policy dir, not cpu*/cpufreq:
+            // fall back to the owning policy's frequencies instead of
+            // reporting the core as unavailable.
+            CpuCore(
+                id = id,
+                cluster = types[policy?.coreIds?.firstOrNull() ?: id] ?: CpuClusterType.ALL,
+                currentFreqKHz = (coreCurrent ?: policy?.currentFreqKHz).toMetric(),
+                minFreqKHz = (coreMin ?: policy?.minFreqKHz).toMetric(),
+                maxFreqKHz = (coreMax ?: policy?.maxFreqKHz).toMetric(),
+                load = coreLoad(previous[id], current[id]),
+            )
+        }
+
+        return CpuDetail(
+            cores = cores,
+            clusters = clusters,
+            hardware = info?.hardware.toMetric(),
+            architecture = info?.architecture.toMetric(),
+            abi = Build.SUPPORTED_ABIS.joinToString(", ").toMetric(),
+            bogomips = info?.bogomips.toMetric(),
+            features = info?.features?.takeIf { it.isNotEmpty() }?.let { Metric.available(it) }
+                ?: Metric.missing(),
+        )
+    }
+
+    private fun clusterTypes(policies: List<CpuPolicyReading>): Map<Int, CpuClusterType> {
+        val ordered = policies.sortedWith(
+            compareBy({ it.minFreqKHz ?: Long.MAX_VALUE }, { it.coreIds.firstOrNull() ?: Int.MAX_VALUE }),
+        )
+        val types = when (ordered.size) {
+            0, 1 -> listOf(CpuClusterType.ALL)
+            2 -> listOf(CpuClusterType.LITTLE, CpuClusterType.BIG)
+            else -> listOf(CpuClusterType.LITTLE, CpuClusterType.BIG, CpuClusterType.PRIME)
+        }
+        return ordered.mapIndexed { index, policy ->
+            (policy.coreIds.firstOrNull() ?: 0) to types[index.coerceAtMost(types.lastIndex)]
+        }.toMap()
+    }
+
+    private fun coreLoad(previous: CpuTimes?, current: CpuTimes?): Metric<Float> {
+        if (previous == null || current == null) return Metric.missing()
+        return cpuLoad(previous, current)?.let { Metric.available(it) } ?: Metric.missing()
+    }
+
+    private fun coreFreq(coreId: Int): Triple<Long?, Long?, Long?>? = runCatching {
+        val dir = File(cpuSysfs, "cpu$coreId/cpufreq")
+        Triple(
+            parseFrequencyKHz(readText(File(dir, "scaling_cur_freq"))),
+            parseFrequencyKHz(readText(File(dir, "cpuinfo_min_freq"))),
+            parseFrequencyKHz(readText(File(dir, "cpuinfo_max_freq"))),
+        )
+    }.getOrNull()
+
+    private fun readPolicies(): List<CpuPolicyReading> = runCatching {
+        val dirs = File(cpuSysfs, "cpufreq")
+            .listFiles { file -> file.isDirectory && file.name.startsWith("policy") }
+            .orEmpty()
+            .sortedBy { it.name }
+        dirs.map { dir ->
+            CpuPolicyReading(
+                coreIds = parseRelatedCpus(readText(File(dir, "related_cpus"))),
+                governor = readText(File(dir, "scaling_governor")),
+                minFreqKHz = parseFrequencyKHz(readText(File(dir, "cpuinfo_min_freq"))),
+                maxFreqKHz = parseFrequencyKHz(readText(File(dir, "cpuinfo_max_freq"))),
+                currentFreqKHz = parseFrequencyKHz(readText(File(dir, "scaling_cur_freq"))),
+            )
+        }.filter { it.coreIds.isNotEmpty() }
+    }.getOrDefault(emptyList())
+
+    private fun readText(file: File): String? = runCatching {
+        file.takeIf { it.isFile && it.canRead() }?.readText()?.trim()
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     private fun loadIdentity(): DeviceIdentity {
         val release = Build.VERSION.RELEASE.orEmpty().trim()
@@ -175,6 +383,12 @@ class AndroidDeviceRepository(
     } catch (error: Exception) {
         Metric.missing(DataStatus.Error(error.message ?: error.javaClass.simpleName))
     }
+
+    private fun Long?.toMetric(): Metric<Long> =
+        this?.let { Metric.available(it) } ?: Metric.missing()
+
+    private fun Float?.toMetric(): Metric<Float> =
+        this?.let { Metric.available(it) } ?: Metric.missing()
 
     private data class BatteryReading(
         val level: Metric<Float>,

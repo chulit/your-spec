@@ -19,6 +19,9 @@ import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.components.PlaceholderScreen
 import dev.kholid.deviceinfo.ui.dashboard.DashboardRoute
+import dev.kholid.deviceinfo.ui.hardware.CpuRoute
+import dev.kholid.deviceinfo.ui.hardware.GpuRoute
+import dev.kholid.deviceinfo.ui.hardware.HardwareRoute
 import dev.kholid.deviceinfo.ui.navigation.TopLevelDestination
 
 @Composable
@@ -36,7 +39,9 @@ fun MainScreen(
             NavigationBar {
                 TopLevelDestination.entries.forEach { destination ->
                     NavigationBarItem(
-                        selected = currentRoute == destination.route,
+                        selected = currentRoute == destination.route ||
+                            (destination == TopLevelDestination.HARDWARE &&
+                                currentRoute?.startsWith("hardware/") == true),
                         onClick = {
                             navController.navigate(destination.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -62,7 +67,22 @@ fun MainScreen(
                 DashboardRoute(repository = repository)
             }
             composable(TopLevelDestination.HARDWARE.route) {
-                PlaceholderScreen(R.string.hardware_title, R.string.hardware_body)
+                HardwareRoute(
+                    onCpuClick = { navController.navigate("hardware/cpu") },
+                    onGpuClick = { navController.navigate("hardware/gpu") },
+                )
+            }
+            composable("hardware/cpu") {
+                CpuRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable("hardware/gpu") {
+                GpuRoute(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable(TopLevelDestination.TOOLS.route) {
                 PlaceholderScreen(R.string.tools_title, R.string.tools_body)
