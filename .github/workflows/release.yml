@@ -27,20 +27,21 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Decode release keystore
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_B64" | base64 --decode > app/release.keystore
-          cat <<EOF > keystore.properties
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > app/release.keystore
+            cat <<EOF > keystore.properties
           storeFile=release.keystore
           storePassword=$STORE_PASS
           keyAlias=$KEY_ALIAS
           keyPassword=$KEY_PASS
           EOF
+          fi
 
       - name: Run tests & build release APK
         run: ./gradlew testDebugUnitTest assembleRelease
