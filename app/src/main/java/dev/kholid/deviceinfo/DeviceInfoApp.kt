@@ -2,6 +2,8 @@ package dev.kholid.deviceinfo
 
 import android.app.Application
 import android.content.Context
+import dev.kholid.deviceinfo.data.local.AppPreferencesStore
+import dev.kholid.deviceinfo.data.local.SharedPrefsAppPreferencesStore
 import dev.kholid.deviceinfo.data.repository.AndroidDeviceRepository
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 
@@ -16,5 +18,6 @@ class DeviceInfoApp : Application() {
 }
 
 class AppContainer(context: Context) {
+    val preferencesStore: AppPreferencesStore = SharedPrefsAppPreferencesStore(context)
     val deviceRepository: DeviceRepository = AndroidDeviceRepository(context)
 }

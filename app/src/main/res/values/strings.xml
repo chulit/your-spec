@@ -172,6 +172,9 @@
     <string name="benchmark_history_title">Histori benchmark</string>
     <string name="benchmark_history_empty">Belum ada histori benchmark</string>
 
+    <string name="overlay_channel_name">Floating Monitor</string>
+    <string name="overlay_notification_text">Memantau metrik perangkat secara langsung</string>
+
     <string name="camera_title">Kamera</string>
     <string name="camera_facing_back">Kamera belakang</string>
     <string name="camera_facing_front">Kamera depan</string>

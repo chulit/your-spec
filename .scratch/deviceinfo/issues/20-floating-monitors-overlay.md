@@ -4,10 +4,10 @@
 
 **Blocked by:** 02 (Dashboard live metrics & health ring), 06 (Battery detail + history), 07 (Thermal).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Foreground service menampilkan overlay dengan izin `SYSTEM_ALERT_WINDOW`.
-- [ ] Pengguna bisa memilih metrik dan menggeser/menyimpan posisi.
-- [ ] Overlay berhenti saat layar mati atau dinonaktifkan.
-- [ ] Pemakaian baterai overlay wajar dan tidak bocor.
-- [ ] Unit test memverifikasi state service dan pemilihan metrik.
+- [x] Foreground service menampilkan overlay dengan izin `SYSTEM_ALERT_WINDOW`.
+- [x] Pengguna bisa memilih metrik dan menggeser/menyimpan posisi.
+- [x] Overlay berhenti saat layar mati atau dinonaktifkan.
+- [x] Pemakaian baterai overlay wajar dan tidak bocor.
+- [x] Unit test memverifikasi state service dan pemilihan metrik.
