@@ -26,8 +26,8 @@ import dev.kholid.deviceinfo.R
 
 enum class ToolEntry(
     val route: String,
-    @StringRes val titleRes: Int,
-    @StringRes val subtitleRes: Int,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val subtitleRes: Int,
 ) {
     TASK_MANAGER("tools/tasks", R.string.tool_tasks_title, R.string.tool_tasks_subtitle),
     WAKELOCKS("tools/wakelocks", R.string.tool_wakelocks_title, R.string.tool_wakelocks_subtitle),
