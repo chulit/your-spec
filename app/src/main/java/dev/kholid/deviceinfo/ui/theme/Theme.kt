@@ -16,13 +16,31 @@ fun DeviceInfoTheme(
     accentIndex: Int = 0,
     content: @Composable () -> Unit,
 ) {
+    val neutral = if (darkTheme) DarkColors else LightColors
     val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            val dynamic =
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            // Warna dinamis hanya untuk aksen; latar dan kartu tetap netral
+            // nyaris hitam/abu agar rasa visualnya konsisten.
+            dynamic.copy(
+                background = neutral.background,
+                onBackground = neutral.onBackground,
+                surface = neutral.surface,
+                onSurface = neutral.onSurface,
+                surfaceVariant = neutral.surfaceVariant,
+                onSurfaceVariant = neutral.onSurfaceVariant,
+                surfaceContainerLowest = neutral.surfaceContainerLowest,
+                surfaceContainerLow = neutral.surfaceContainerLow,
+                surfaceContainer = neutral.surfaceContainer,
+                surfaceContainerHigh = neutral.surfaceContainerHigh,
+                surfaceContainerHighest = neutral.surfaceContainerHighest,
+                outline = neutral.outline,
+                outlineVariant = neutral.outlineVariant,
+            )
         }
-        darkTheme -> DarkColors
-        else -> LightColors
+        else -> neutral
     }
 
     val colorScheme = if (!dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
