@@ -8,6 +8,10 @@
 
 - [x] Toggle warna dinamis berfungsi dan fallback aksen dipakai saat dimatikan.
 - [x] Mode terang/gelap mengikuti sistem atau override pengguna.
-- [x] Satuan suhu dan interval sampling tersimpan di DataStore.
+- [x] Satuan suhu dan interval sampling tersimpan (SharedPreferences, bukan DataStore — koreksi audit 2026-12-14).
 - [x] Status izin/privilege ditampilkan dengan aksi menuju pengaturan.
-- [x] Unit test round-trip DataStore dan perubahan state tema.
+- [x] Unit test round-trip penyimpanan (SharedPreferences) dan perubahan state tema.
+
+## Comments
+
+2026-12-14 — Koreksi audit: persistensi memakai SharedPreferences, bukan DataStore.

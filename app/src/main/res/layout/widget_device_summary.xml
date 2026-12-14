@@ -3,7 +3,7 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/system_accent2_50"
+    android:background="?android:attr/colorBackground"
     android:orientation="vertical"
     android:padding="12dp">
 

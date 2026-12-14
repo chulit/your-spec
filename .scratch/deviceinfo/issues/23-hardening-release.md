@@ -9,5 +9,9 @@
 - [x] Kontras, touch target 48dp, contentDescription chart/gauge, dan font scale besar lolos pemeriksaan.
 - [x] Semua layar punya state loading/empty/error yang jelas.
 - [x] Material You diverifikasi di API 29, 31, dan 36 (light & dark).
-- [x] Build release signed, offline penuh, tanpa analytics/iklan.
+- [x] Build release signed, tanpa analytics/iklan. (koreksi audit 2026-12-14: tidak offline penuh — ada updater GitHub + utilitas jaringan; allowBackup dimatikan 2026-12-14)
 - [ ] Smoke test manual di perangkat target: dashboard, battery, thermal, benchmark, overlay, widget. (siap diuji di perangkat target)
+
+## Comments
+
+2026-12-14 — Koreksi audit + perbaikan: klaim offline penuh diluruskan (updater GitHub online), allowBackup=false, overlay FGS specialUse diperbaiki untuk Android 14+, Wi-Fi scanner menunggu hasil scan baru. Smoke test manual tetap belum terbukti.

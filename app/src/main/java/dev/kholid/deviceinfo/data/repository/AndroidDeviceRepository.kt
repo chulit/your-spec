@@ -8,6 +8,7 @@ import android.app.usage.NetworkStats
 import android.app.usage.NetworkStatsManager
 import android.app.usage.UsageStatsManager
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -182,6 +183,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AndroidDeviceRepository(
@@ -474,7 +476,12 @@ class AndroidDeviceRepository(
 
         val biometricStatus = runCatching {
             val bm = context.getSystemService(BiometricManager::class.java)
-            when (bm?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)) {
+            val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                bm?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            } else {
+                null
+            }
+            when (result) {
                 BiometricManager.BIOMETRIC_SUCCESS -> "Tersedia & terdaftar"
                 BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "Tersedia (belum terdaftar)"
                 BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "Tidak tersedia"
@@ -824,39 +831,74 @@ class AndroidDeviceRepository(
 
     @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission")
-    override fun nearbyWifi(): Flow<Metric<List<WifiNetwork>>> = flow {
+    override fun nearbyWifi(): Flow<Metric<List<WifiNetwork>>> = callbackFlow {
         val hasLocation = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
         if (!hasLocation) {
-            emit(Metric.missing(DataStatus.PermissionRequired))
-            return@flow
+            trySend(Metric.missing(DataStatus.PermissionRequired))
+            close()
+            return@callbackFlow
         }
         val wm = context.applicationContext.getSystemService(WifiManager::class.java)
         if (wm == null) {
-            emit(Metric.missing())
-            return@flow
+            trySend(Metric.missing())
+            close()
+            return@callbackFlow
         }
-        runCatching { wm.startScan() }
-        val results = runCatching { wm.scanResults.orEmpty() }.getOrDefault(emptyList())
-        val networks = results.map { sr ->
-            val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                sr.wifiSsid?.toString()?.trim('"').orEmpty()
-            } else {
-                sr.SSID.orEmpty()
-            }.ifBlank { "<Tersembunyi>" }
-            WifiNetwork(
-                ssid = ssid,
-                bssid = sr.BSSID.orEmpty(),
-                frequencyMhz = sr.frequency,
-                channel = frequencyToChannel(sr.frequency),
-                band = frequencyToBand(sr.frequency),
-                rssiDbm = sr.level,
-                security = sr.capabilities.orEmpty().ifBlank { "Open" },
-            )
-        }.sortedByDescending { it.rssiDbm }
-        emit(Metric.available(networks))
+        fun currentNetworks(): List<WifiNetwork> {
+            val results = runCatching { wm.scanResults.orEmpty() }.getOrDefault(emptyList())
+            return results.map { sr ->
+                val ssid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    sr.wifiSsid?.toString()?.trim('"').orEmpty()
+                } else {
+                    sr.SSID.orEmpty()
+                }.ifBlank { "<Tersembunyi>" }
+                WifiNetwork(
+                    ssid = ssid,
+                    bssid = sr.BSSID.orEmpty(),
+                    frequencyMhz = sr.frequency,
+                    channel = frequencyToChannel(sr.frequency),
+                    band = frequencyToBand(sr.frequency),
+                    rssiDbm = sr.level,
+                    security = sr.capabilities.orEmpty().ifBlank { "Open" },
+                )
+            }.sortedByDescending { it.rssiDbm }
+        }
+        var delivered = false
+        fun deliver() {
+            if (delivered) return
+            delivered = true
+            trySend(Metric.available(currentNetworks()))
+            close()
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context, intent: Intent) {
+                // EXTRA_RESULTS_UPDATED false means the scan failed or was
+                // throttled; scanResults then holds the previous (stale)
+                // results, which we still deliver rather than nothing.
+                deliver()
+            }
+        }
+        val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiver(receiver, filter)
+        }
+        val scanStarted = runCatching { wm.startScan() }.getOrDefault(false)
+        if (!scanStarted) {
+            // Throttled or Wi-Fi off: no broadcast is guaranteed, so fall
+            // back to the last known results immediately.
+            deliver()
+        } else {
+            launch {
+                delay(15_000L)
+                deliver()
+            }
+        }
+        awaitClose { runCatching { context.unregisterReceiver(receiver) } }
     }.flowOn(ioDispatcher)
 
     @Suppress("DEPRECATION")

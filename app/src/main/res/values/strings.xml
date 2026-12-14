@@ -323,7 +323,7 @@
     <string name="tools_title">Alat</string>
     <string name="tools_body">Task manager, wakelock, screen time, network tools, permissions explorer, dan diagnostik akan tersedia di sini.</string>
     <string name="benchmark_title">Uji Performa</string>
-    <string name="benchmark_body">Benchmark CPU, memori, disk, dan GPU beserta histori dan timeline akan tersedia di sini.</string>
+    <string name="benchmark_body">Benchmark CPU, memori, disk, dan komputasi float beserta histori dan timeline.</string>
     <string name="settings_title">Pengaturan</string>
     <string name="settings_body">Tema Material You, satuan, interval sampling, serta status izin dan privilege akan diatur di sini.</string>
 </resources>

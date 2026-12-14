@@ -92,7 +92,7 @@ fun BenchmarkScreen(
                 FilterChip(
                     selected = cat in state.selectedCategories,
                     onClick = { onToggleCategory(cat) },
-                    label = { Text(cat.name) },
+                    label = { Text(cat.label) },
                 )
             }
         }
@@ -165,7 +165,7 @@ fun BenchmarkScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.benchmark_phase, prog.phase.name),
+                        text = stringResource(R.string.benchmark_phase, prog.phase.label),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     LinearProgressIndicator(
@@ -173,7 +173,7 @@ fun BenchmarkScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     prog.interimScores.forEach { (cat, score) ->
-                        MetricRow(cat.name, Metric.available(score.toString()))
+                        MetricRow(cat.label, Metric.available(score.toString()))
                     }
                     state.totalScore?.let { total ->
                         val haptic = LocalHapticFeedback.current

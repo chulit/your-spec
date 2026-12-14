@@ -8,6 +8,10 @@
 
 - [x] Konfigurasi Labs (subtes, repeat, cooldown, durasi) tersimpan dan dihormati.
 - [x] Timeline menampilkan thermal, baterai, dan load core selama run.
-- [x] Histori run tersimpan di Room dan bisa dibuka ulang.
+- [x] Histori run tersimpan (SQLite mentah, bukan Room — koreksi audit 2026-12-14) dan bisa dibuka ulang.
 - [x] Perbandingan dua run menampilkan delta skor dan kondisi.
 - [x] Unit test memverifikasi sampling timeline dan penyimpanan histori.
+
+## Comments
+
+2026-12-14 — Koreksi audit: histori run disimpan SQLite mentah, bukan Room.

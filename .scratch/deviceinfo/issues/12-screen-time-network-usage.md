@@ -9,5 +9,9 @@
 - [x] Alur izin Usage Access terdeteksi dan panduan ditampilkan bila belum aktif.
 - [x] Screen time per aplikasi benar untuk rentang yang dipilih.
 - [x] Network usage per aplikasi benar untuk rentang yang dipilih.
-- [x] Ringkasan harian tersimpan di Room dan tidak menggandakan data.
+- [x] Ringkasan harian tersimpan (SQLite mentah, bukan Room — koreksi audit 2026-12-14) dan tidak menggandakan data.
 - [x] Unit test memetakan data usage ke model dan rentang.
+
+## Comments
+
+2026-12-14 — Koreksi audit: ringkasan harian disimpan SQLite mentah, bukan Room.

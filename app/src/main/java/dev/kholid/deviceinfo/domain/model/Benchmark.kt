@@ -1,10 +1,13 @@
 package dev.kholid.deviceinfo.domain.model
 
-enum class BenchmarkCategory {
-    CPU,
-    MEMORY,
-    DISK,
-    GPU,
+enum class BenchmarkCategory(val label: String) {
+    CPU("CPU"),
+    MEMORY("MEMORY"),
+    DISK("DISK"),
+
+    // Workload-nya loop trigonometri float di CPU, bukan render GPU;
+    // label UI harus jujur soal itu (audit 2026-12-14).
+    GPU("Komputasi float (CPU)"),
 }
 
 data class BenchmarkRequest(
