@@ -6,18 +6,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,14 +26,16 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.model.ConnectivityInfo
 import dev.kholid.deviceinfo.domain.model.DataStatus
-import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.UsbDeviceInfo
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
+import dev.kholid.deviceinfo.ui.components.CheckRow
 import dev.kholid.deviceinfo.ui.components.DetailScaffold
+import dev.kholid.deviceinfo.ui.components.LabelValueGrid
 import dev.kholid.deviceinfo.ui.components.LifecycleStartStop
 import dev.kholid.deviceinfo.ui.components.LoadingStateBox
-import dev.kholid.deviceinfo.ui.components.MetricRow
-import dev.kholid.deviceinfo.ui.components.SectionTitle
+import dev.kholid.deviceinfo.ui.components.MonoBox
+import dev.kholid.deviceinfo.ui.components.SectionCard
+import dev.kholid.deviceinfo.ui.components.SpecChip
 import dev.kholid.deviceinfo.ui.components.UnavailableStateBox
 
 @Composable
@@ -110,119 +112,137 @@ private fun ConnectivityContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (needsPermission) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.connectivity_permission_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    Button(onClick = onRequestPermissions) {
-                        Text(stringResource(R.string.connectivity_grant_permission))
-                    }
+            SectionCard(title = null) {
+                Text(
+                    text = stringResource(R.string.connectivity_permission_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Button(onClick = onRequestPermissions) {
+                    Text(stringResource(R.string.connectivity_grant_permission))
                 }
             }
         }
 
-        SectionTitle(stringResource(R.string.connectivity_wifi_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                MetricRow(
-                    stringResource(R.string.connectivity_wifi_connected),
-                    connectivity.wifiConnected.map { if (it) yesText else noText },
-                )
-                MetricRow(stringResource(R.string.connectivity_wifi_ssid), connectivity.wifiSsid)
-                MetricRow(stringResource(R.string.connectivity_wifi_ip), connectivity.wifiIp)
-                MetricRow(stringResource(R.string.connectivity_wifi_standard), connectivity.wifiStandard)
-                MetricRow(
-                    stringResource(R.string.connectivity_wifi_freq),
-                    connectivity.wifiFrequencyMhz.map { "$it MHz" },
-                )
-            }
-        }
-
-        SectionTitle(stringResource(R.string.connectivity_radios_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                MetricRow(
-                    stringResource(R.string.connectivity_bluetooth),
-                    if (!connectivity.bluetoothSupported) {
-                        Metric.missing()
-                    } else {
-                        connectivity.bluetoothEnabled.map { if (it) yesText else noText }
-                    },
-                )
-                MetricRow(stringResource(R.string.connectivity_bt_name), connectivity.bluetoothName)
-                MetricRow(
-                    stringResource(R.string.connectivity_nfc),
-                    if (!connectivity.nfcSupported) {
-                        Metric.missing()
-                    } else {
-                        connectivity.nfcEnabled.map { if (it) yesText else noText }
-                    },
-                )
-                MetricRow(
-                    stringResource(R.string.connectivity_ir),
-                    Metric.available(if (connectivity.irSupported) yesText else noText),
-                )
-                MetricRow(stringResource(R.string.connectivity_biometric), connectivity.biometricStatus)
-                MetricRow(stringResource(R.string.connectivity_sim_operator), connectivity.simOperator)
-                MetricRow(stringResource(R.string.connectivity_sim_country), connectivity.simCountry)
-                MetricRow(
-                    stringResource(R.string.connectivity_esim),
-                    connectivity.esimSupported.map { if (it) yesText else noText },
-                )
-            }
-        }
-
-        SectionTitle(stringResource(R.string.connectivity_usb_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        SectionCard(title = stringResource(R.string.connectivity_wifi_title)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (usbDevices.isEmpty()) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
-                        text = stringResource(R.string.connectivity_usb_empty),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = connectivity.wifiSsid.value ?: "—",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = if (connectivity.wifiSsid.value != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    Text(
+                        text = connectivity.wifiFrequencyMhz.value
+                            ?.let { "$it MHz" } ?: "—",
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
-                    usbDevices.forEach { usb ->
-                        MetricRow(
-                            usb.productName.value ?: usb.deviceName,
-                            Metric.available("${usb.deviceClass} · VID ${usb.vendorId.toString(16)} / PID ${usb.productId.toString(16)}"),
+                }
+                connectivity.wifiStandard.value?.let { standard ->
+                    SpecChip(label = standard)
+                }
+            }
+            LabelValueGrid(
+                items = listOf(
+                    stringResource(R.string.connectivity_wifi_connected) to
+                        connectivity.wifiConnected.value?.let { if (it) yesText else noText },
+                    stringResource(R.string.connectivity_wifi_standard) to
+                        connectivity.wifiStandard.value,
+                ),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.connectivity_wifi_ip),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                MonoBox(text = connectivity.wifiIp.value)
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.connectivity_radios_title)) {
+            // Centang = radio aktif/tersedia saat ini; tidak didukung tampil silang.
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CheckRow(
+                    label = stringResource(R.string.connectivity_bluetooth),
+                    supported = if (!connectivity.bluetoothSupported) {
+                        false
+                    } else {
+                        connectivity.bluetoothEnabled.value
+                    },
+                )
+                CheckRow(
+                    label = stringResource(R.string.connectivity_nfc),
+                    supported = if (!connectivity.nfcSupported) {
+                        false
+                    } else {
+                        connectivity.nfcEnabled.value
+                    },
+                )
+                CheckRow(
+                    label = stringResource(R.string.connectivity_ir),
+                    supported = connectivity.irSupported,
+                )
+                CheckRow(
+                    label = stringResource(R.string.connectivity_esim),
+                    supported = connectivity.esimSupported.value,
+                )
+            }
+            LabelValueGrid(
+                items = listOf(
+                    stringResource(R.string.connectivity_bt_name) to
+                        connectivity.bluetoothName.value,
+                    stringResource(R.string.connectivity_biometric) to
+                        connectivity.biometricStatus.value,
+                    stringResource(R.string.connectivity_sim_operator) to
+                        connectivity.simOperator.value,
+                    stringResource(R.string.connectivity_sim_country) to
+                        connectivity.simCountry.value,
+                ),
+            )
+        }
+
+        SectionCard(title = stringResource(R.string.connectivity_usb_title)) {
+            if (usbDevices.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.connectivity_usb_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                usbDevices.forEach { usb ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = usb.productName.value ?: usb.deviceName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        usb.manufacturer.value?.let { manufacturer ->
+                            Text(
+                                text = manufacturer,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        MonoBox(
+                            text = "${usb.deviceClass} · VID ${usb.vendorId.toString(16)}" +
+                                " / PID ${usb.productId.toString(16)}",
                         )
                     }
                 }
