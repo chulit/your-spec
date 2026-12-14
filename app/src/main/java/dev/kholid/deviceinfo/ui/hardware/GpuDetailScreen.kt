@@ -8,26 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -35,12 +23,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kholid.deviceinfo.R
-import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.GpuDetail
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
-import dev.kholid.deviceinfo.ui.components.MetricRow
-import dev.kholid.deviceinfo.ui.components.statusText
+import dev.kholid.deviceinfo.ui.components.BigValue
+import dev.kholid.deviceinfo.ui.components.CheckRow
+import dev.kholid.deviceinfo.ui.components.DetailScaffold
+import dev.kholid.deviceinfo.ui.components.LabelValue
+import dev.kholid.deviceinfo.ui.components.LabelValueGrid
+import dev.kholid.deviceinfo.ui.components.LoadingStateBox
+import dev.kholid.deviceinfo.ui.components.MonoBox
+import dev.kholid.deviceinfo.ui.components.PercentBar
+import dev.kholid.deviceinfo.ui.components.SectionCard
+import dev.kholid.deviceinfo.ui.components.SpecChip
+import dev.kholid.deviceinfo.ui.components.UnavailableStateBox
 import kotlin.math.roundToInt
 
 @Composable
@@ -71,67 +67,21 @@ fun GpuRoute(
     GpuScreen(state = state, onBack = onBack, modifier = modifier)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GpuScreen(
     state: GpuUiState,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(
+    DetailScaffold(
+        title = stringResource(R.string.gpu_title),
+        onBack = onBack,
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.gpu_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (state) {
-            GpuUiState.Loading -> Column(
-                modifier = contentModifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-                Text(
-                    text = stringResource(R.string.status_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            is GpuUiState.Unavailable -> Column(
-                modifier = contentModifier
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.dashboard_unavailable),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = statusText(state.status),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.status is DataStatus.Error) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-
+            GpuUiState.Loading -> LoadingStateBox(contentModifier)
+            is GpuUiState.Unavailable -> UnavailableStateBox(state.status, contentModifier)
             is GpuUiState.Content -> GpuContent(detail = state.detail, modifier = contentModifier)
         }
     }
@@ -146,125 +96,111 @@ private fun GpuContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionTitle(stringResource(R.string.gpu_gl_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                MetricRow(stringResource(R.string.gpu_vendor), detail.vendor)
-                MetricRow(stringResource(R.string.gpu_renderer), detail.renderer)
-                MetricRow(stringResource(R.string.gpu_version), detail.glVersion)
-                MetricRow(stringResource(R.string.gpu_shading), detail.shadingLanguageVersion)
-                val extensionsCountText = detail.extensions.value?.let {
-                    stringResource(R.string.gpu_extensions_count, it.size)
+        SectionCard(title = stringResource(R.string.gpu_gl_title)) {
+            Text(
+                text = detail.renderer.value ?: "—",
+                style = MaterialTheme.typography.headlineSmall,
+                color = if (detail.renderer.value != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            // Versi GL bisa panjang (string driver), cukup tampil di grid.
+            val chips = listOfNotNull(detail.vendor.value)
+            if (chips.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chips.forEach { chip -> SpecChip(label = chip) }
                 }
-                MetricRow(
-                    stringResource(R.string.gpu_extensions),
-                    detail.extensions.map { extensionsCountText.orEmpty() },
+            }
+            LabelValueGrid(
+                items = listOf(
+                    stringResource(R.string.gpu_vendor) to detail.vendor.value,
+                    stringResource(R.string.gpu_renderer) to detail.renderer.value,
+                    stringResource(R.string.gpu_version) to detail.glVersion.value,
+                    stringResource(R.string.gpu_shading) to detail.shadingLanguageVersion.value,
+                    stringResource(R.string.gpu_extensions) to detail.extensions.value?.let {
+                        stringResource(R.string.gpu_extensions_count, it.size)
+                    },
+                ),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.gpu_extensions),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                detail.extensions.value?.let { extensions ->
-                    Text(
-                        text = extensions.joinToString(" "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                MonoBox(
+                    text = detail.extensions.value
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.joinToString(" "),
+                )
             }
         }
 
-        SectionTitle(stringResource(R.string.gpu_vulkan_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                if (detail.vulkanSupported) {
-                    MetricRow(
-                        stringResource(R.string.gpu_vulkan_api),
-                        detail.vulkanApiVersion,
+        SectionCard(title = stringResource(R.string.gpu_vulkan_title)) {
+            CheckRow(
+                label = stringResource(
+                    if (detail.vulkanSupported) {
+                        R.string.gpu_vulkan_supported
+                    } else {
+                        R.string.gpu_vulkan_unsupported
+                    },
+                ),
+                supported = detail.vulkanSupported,
+            )
+            if (detail.vulkanSupported) {
+                LabelValueGrid(
+                    items = listOf(
+                        stringResource(R.string.gpu_vulkan_api) to detail.vulkanApiVersion.value,
+                        stringResource(R.string.gpu_vulkan_devices) to
+                            detail.vulkanDevices.value?.size?.toString(),
+                    ),
+                )
+                val devices = detail.vulkanDevices.value.orEmpty()
+                if (devices.isEmpty()) {
+                    LabelValue(
+                        label = stringResource(R.string.gpu_vulkan_devices),
+                        value = null,
                     )
-                    detail.vulkanDevices.value?.forEach { device ->
-                        MetricRow(
-                            stringResource(R.string.gpu_vulkan_devices),
-                            Metric.available("${device.name} · ${device.apiVersion}"),
+                } else {
+                    devices.forEach { device ->
+                        LabelValue(
+                            label = stringResource(R.string.gpu_vulkan_devices),
+                            value = "${device.name} · ${device.apiVersion}",
                         )
                     }
-                } else {
-                    Text(
-                        text = stringResource(R.string.gpu_vulkan_unsupported),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
 
-        SectionTitle(stringResource(R.string.gpu_freq_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+        SectionCard(title = stringResource(R.string.gpu_freq_title)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
             ) {
-                FrequencyRow(stringResource(R.string.gpu_current_freq), detail.currentFreqHz)
-                FrequencyRow(stringResource(R.string.gpu_min_freq), detail.minFreqHz)
-                FrequencyRow(stringResource(R.string.gpu_max_freq), detail.maxFreqHz)
-                UtilizationRow(detail.utilization)
+                Text(
+                    text = stringResource(R.string.gpu_current_freq),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                BigValue(
+                    text = detail.currentFreqHz.value?.let { frequencyText(it) } ?: "—",
+                )
             }
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-}
-
-@Composable
-private fun FrequencyRow(label: String, freqHz: Metric<Long>) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(modifier = Modifier.weight(0.42f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            LabelValueGrid(
+                items = listOf(
+                    stringResource(R.string.gpu_min_freq) to
+                        detail.minFreqHz.value?.let { frequencyText(it) },
+                    stringResource(R.string.gpu_max_freq) to
+                        detail.maxFreqHz.value?.let { frequencyText(it) },
+                ),
             )
-        }
-        Column(modifier = Modifier.weight(0.58f)) {
-            Text(
-                text = freqHz.value?.let { frequencyText(it) } ?: statusText(freqHz.status),
-                style = MaterialTheme.typography.bodyLarge,
-                color = when {
-                    freqHz.value != null -> MaterialTheme.colorScheme.onSurface
-                    freqHz.status is DataStatus.Error -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                textAlign = TextAlign.End,
-            )
+            UtilizationRow(detail.utilization)
         }
     }
 }
@@ -274,7 +210,7 @@ private fun UtilizationRow(utilization: Metric<Float>) {
     val value = utilization.value
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -287,22 +223,16 @@ private fun UtilizationRow(utilization: Metric<Float>) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = value?.let { stringResource(R.string.gauge_percent, (it * 100).roundToInt()) }
-                    ?: statusText(utilization.status),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = value?.let {
+                    stringResource(R.string.gauge_percent, (it * 100).roundToInt())
+                } ?: "—",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.primary,
             )
         }
-        LinearProgressIndicator(
-            progress = { value?.coerceIn(0f, 1f) ?: 0f },
-            modifier = Modifier.fillMaxWidth(),
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            color = if (value == null) {
-                MaterialTheme.colorScheme.outlineVariant
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-        )
+        PercentBar(percent = value?.times(100f))
     }
 }
 

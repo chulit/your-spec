@@ -8,19 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -39,11 +29,17 @@ import dev.kholid.deviceinfo.domain.model.CpuCluster
 import dev.kholid.deviceinfo.domain.model.CpuClusterType
 import dev.kholid.deviceinfo.domain.model.CpuCore
 import dev.kholid.deviceinfo.domain.model.CpuDetail
-import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
-import dev.kholid.deviceinfo.ui.components.MetricRow
-import dev.kholid.deviceinfo.ui.components.statusText
+import dev.kholid.deviceinfo.ui.components.BigValue
+import dev.kholid.deviceinfo.ui.components.DetailScaffold
+import dev.kholid.deviceinfo.ui.components.LabelValueGrid
+import dev.kholid.deviceinfo.ui.components.LoadingStateBox
+import dev.kholid.deviceinfo.ui.components.MonoBox
+import dev.kholid.deviceinfo.ui.components.PercentBar
+import dev.kholid.deviceinfo.ui.components.SectionCard
+import dev.kholid.deviceinfo.ui.components.SpecChip
+import dev.kholid.deviceinfo.ui.components.UnavailableStateBox
 import kotlin.math.roundToInt
 
 @Composable
@@ -74,67 +70,21 @@ fun CpuRoute(
     CpuScreen(state = state, onBack = onBack, modifier = modifier)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CpuScreen(
     state: CpuUiState,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(
+    DetailScaffold(
+        title = stringResource(R.string.cpu_title),
+        onBack = onBack,
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.cpu_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
-                },
-            )
-        },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (state) {
-            CpuUiState.Loading -> Column(
-                modifier = contentModifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-                Text(
-                    text = stringResource(R.string.status_loading),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            is CpuUiState.Unavailable -> Column(
-                modifier = contentModifier
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.dashboard_unavailable),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = statusText(state.status),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.status is DataStatus.Error) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-
+            CpuUiState.Loading -> LoadingStateBox(contentModifier)
+            is CpuUiState.Unavailable -> UnavailableStateBox(state.status, contentModifier)
             is CpuUiState.Content -> CpuContent(detail = state.detail, modifier = contentModifier)
         }
     }
@@ -149,76 +99,109 @@ private fun CpuContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        SectionTitle(stringResource(R.string.cpu_topology_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                detail.clusters.forEach { cluster -> ClusterRow(cluster) }
+        SectionCard(title = stringResource(R.string.cpu_specs_title)) {
+            Text(
+                text = detail.hardware.value ?: "—",
+                style = MaterialTheme.typography.headlineSmall,
+                color = if (detail.hardware.value != null) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            val chips = listOfNotNull(
+                detail.architecture.value,
+                detail.abi.value,
+                detail.cores.size.takeIf { it > 0 }?.let { "$it core" },
+            )
+            if (chips.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    chips.forEach { chip -> SpecChip(label = chip) }
+                }
             }
-        }
-
-        SectionTitle(stringResource(R.string.cpu_cores_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                detail.cores.forEach { core -> CoreRow(core) }
-            }
-        }
-
-        SectionTitle(stringResource(R.string.cpu_specs_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                MetricRow(stringResource(R.string.cpu_hardware), detail.hardware)
-                MetricRow(stringResource(R.string.cpu_architecture), detail.architecture)
-                MetricRow(stringResource(R.string.cpu_abi), detail.abi)
-                MetricRow(stringResource(R.string.cpu_bogomips), detail.bogomips)
-                MetricRow(
-                    stringResource(R.string.cpu_features),
-                    detail.features.map { it.joinToString(" ") },
+            LabelValueGrid(
+                items = listOf(
+                    stringResource(R.string.cpu_architecture) to detail.architecture.value,
+                    stringResource(R.string.cpu_abi) to detail.abi.value,
+                    stringResource(R.string.cpu_bogomips) to detail.bogomips.value,
+                    stringResource(R.string.cpu_hardware) to detail.hardware.value,
+                ),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.cpu_features),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                MonoBox(
+                    text = detail.features.value
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.joinToString(" "),
+                )
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.cpu_topology_title)) {
+            if (detail.clusters.isEmpty()) {
+                Text(
+                    text = "—",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                detail.clusters.forEachIndexed { index, cluster ->
+                    if (index > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                    }
+                    ClusterRow(cluster)
+                }
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.cpu_cores_title)) {
+            val loads = detail.cores.mapNotNull { it.load.value }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text(
+                    text = stringResource(R.string.cpu_cores_title),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                BigValue(
+                    text = if (loads.isEmpty()) {
+                        "—"
+                    } else {
+                        stringResource(
+                            R.string.cpu_load_percent,
+                            (loads.average() * 100).roundToInt(),
+                        )
+                    },
+                )
+            }
+            if (detail.cores.isEmpty()) {
+                Text(
+                    text = "—",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                detail.cores.forEach { core -> CoreRow(core) }
             }
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
-}
-
-@Composable
 private fun ClusterRow(cluster: CpuCluster) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -233,8 +216,10 @@ private fun ClusterRow(cluster: CpuCluster) {
             )
             Text(
                 text = frequencyRangeText(cluster.minFreqKHz, cluster.maxFreqKHz),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         Text(
@@ -246,11 +231,19 @@ private fun ClusterRow(cluster: CpuCluster) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            text = "${stringResource(R.string.cpu_governor)}: ${cluster.governor.value ?: statusText(cluster.governor.status)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SpecChip(label = "${cluster.coreIds.size} core")
+            cluster.governor.value?.let { governor ->
+                SpecChip(label = governor)
+            }
+        }
+        if (cluster.governor.value == null) {
+            Text(
+                text = "${stringResource(R.string.cpu_governor)}: —",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -264,6 +257,7 @@ private fun CoreRow(core: CpuCore) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = stringResource(R.string.cpu_core_name, core.id),
@@ -272,28 +266,23 @@ private fun CoreRow(core: CpuCore) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = core.currentFreqKHz.value?.let { frequencyText(it) }
-                    ?: statusText(core.currentFreqKHz.status),
-                style = MaterialTheme.typography.bodyMedium,
+                text = core.currentFreqKHz.value?.let { frequencyText(it) } ?: "—",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = load.value?.let { stringResource(R.string.cpu_load_percent, (it * 100).roundToInt()) }
-                    ?: " ${statusText(load.status)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = load.value?.let {
+                    stringResource(R.string.cpu_load_percent, (it * 100).roundToInt())
+                } ?: "—",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.primary,
             )
         }
-        LinearProgressIndicator(
-            progress = { load.value?.coerceIn(0f, 1f) ?: 0f },
-            modifier = Modifier.fillMaxWidth(),
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            color = if (load.value == null) {
-                MaterialTheme.colorScheme.outlineVariant
-            } else {
-                MaterialTheme.colorScheme.primary
-            },
-        )
+        PercentBar(percent = load.value?.times(100f))
     }
 }
 
@@ -312,7 +301,7 @@ private fun frequencyRangeText(min: Metric<Long>, max: Metric<Long>): String {
     return if (minText != null && maxText != null) {
         stringResource(R.string.cpu_freq_range, minText, maxText)
     } else {
-        statusText(if (min.value == null) min.status else max.status)
+        "—"
     }
 }
 
