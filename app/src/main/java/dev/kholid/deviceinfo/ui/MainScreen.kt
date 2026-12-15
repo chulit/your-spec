@@ -1,16 +1,36 @@
 package dev.kholid.deviceinfo.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -65,19 +85,68 @@ fun MainScreen(
     val currentRoute = backStackEntry?.destination?.route
     val reducedMotion = rememberReducedMotion()
 
+    val tabs = listOf(
+        TopTab(TopLevelDestination.DASHBOARD.route, R.string.tab_dashboard),
+        TopTab(TopLevelDestination.HARDWARE.route, R.string.tab_hardware),
+        TopTab("hardware/battery", R.string.battery_title),
+        TopTab("hardware/connectivity", R.string.tab_network),
+        TopTab("hardware/camera", R.string.camera_title),
+        TopTab("hardware/sensors", R.string.sensors_title),
+        TopTab(TopLevelDestination.TOOLS.route, R.string.tab_tools),
+        TopTab(TopLevelDestination.BENCHMARK.route, R.string.tab_benchmark),
+        TopTab(TopLevelDestination.SETTINGS.route, R.string.tab_settings),
+    )
+    val selectedTabRoute = when {
+        currentRoute == null -> TopLevelDestination.DASHBOARD.route
+        tabs.any { it.route == currentRoute } -> currentRoute
+        currentRoute.startsWith("hardware/") -> TopLevelDestination.HARDWARE.route
+        currentRoute.startsWith("tools/") -> TopLevelDestination.TOOLS.route
+        else -> currentRoute
+    }
+
     Scaffold(
         modifier = modifier,
-        bottomBar = {
-            NavigationBar {
-                TopLevelDestination.entries.forEach { destination ->
-                    NavigationBarItem(
-                        selected = currentRoute == destination.route ||
-                            (destination == TopLevelDestination.HARDWARE &&
-                                currentRoute?.startsWith("hardware/") == true) ||
-                            (destination == TopLevelDestination.TOOLS &&
-                                currentRoute?.startsWith("tools/") == true),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding(),
+            ) {
+                if (currentRoute?.contains('/') != true) Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp),
+                    )
+                    IconButton(
                         onClick = {
-                            navController.navigate(destination.route) {
+                            navController.navigate(TopLevelDestination.SETTINGS.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
@@ -85,16 +154,65 @@ fun MainScreen(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(destination.icon, contentDescription = null) },
-                        label = {
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.tab_settings),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    tabs.forEach { tab ->
+                        val selected = tab.route == selectedTabRoute
+                        Column(
+                            modifier = Modifier
+                                .clickable {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             Text(
-                                text = stringResource(destination.labelRes),
+                                text = stringResource(tab.labelRes),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        },
-                    )
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .height(3.dp)
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.background
+                                        },
+                                    ),
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -137,7 +255,10 @@ fun MainScreen(
             },
         ) {
             composable(TopLevelDestination.DASHBOARD.route) {
-                DashboardRoute(repository = repository)
+                DashboardRoute(
+                    repository = repository,
+                    onOpen = { route -> navController.navigate(route) },
+                )
             }
             composable(TopLevelDestination.HARDWARE.route) {
                 HardwareRoute(
@@ -303,3 +424,8 @@ fun MainScreen(
         }
     }
 }
+
+private data class TopTab(
+    val route: String,
+    val labelRes: Int,
+)

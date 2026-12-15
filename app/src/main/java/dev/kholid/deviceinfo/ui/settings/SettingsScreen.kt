@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -50,12 +48,15 @@ import dev.kholid.deviceinfo.data.local.TemperatureUnit
 import dev.kholid.deviceinfo.data.local.ThemeMode
 import dev.kholid.deviceinfo.data.update.AppUpdater
 import dev.kholid.deviceinfo.data.update.UpdateCheckResult
-import dev.kholid.deviceinfo.domain.model.Metric
 import dev.kholid.deviceinfo.domain.model.OverlayMetric
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.overlay.FloatingMonitorService
-import dev.kholid.deviceinfo.ui.components.MetricRow
-import dev.kholid.deviceinfo.ui.components.SectionTitle
+import dev.kholid.deviceinfo.ui.components.CheckRow
+import dev.kholid.deviceinfo.ui.components.LabelValue
+import dev.kholid.deviceinfo.ui.components.MonoBox
+import dev.kholid.deviceinfo.ui.components.PercentBar
+import dev.kholid.deviceinfo.ui.components.SectionCard
+import dev.kholid.deviceinfo.ui.components.SpecChip
 import dev.kholid.deviceinfo.ui.components.formatBytes
 
 @Composable
@@ -89,313 +90,272 @@ fun SettingsRoute(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = stringResource(R.string.settings_title),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
         )
 
-        SectionTitle(stringResource(R.string.settings_theme_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        SectionCard(title = stringResource(R.string.settings_theme_title)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.settings_dynamic_color), style = MaterialTheme.typography.bodyLarge)
-                    Switch(
-                        checked = state.settings.dynamicColor,
-                        onCheckedChange = vm::setDynamicColor,
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = !state.settings.dynamicColor,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listOf("Ungu", "Biru", "Hijau").forEachIndexed { idx, label ->
-                            FilterChip(
-                                selected = state.settings.accentIndex == idx,
-                                onClick = { vm.setAccentIndex(idx) },
-                                label = { Text(label) },
-                            )
-                        }
-                    }
-                }
-
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val modes = ThemeMode.entries
-                    modes.forEachIndexed { idx, mode ->
-                        val label = when (mode) {
-                            ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_system)
-                            ThemeMode.LIGHT -> stringResource(R.string.settings_theme_light)
-                            ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
-                        }
-                        SegmentedButton(
-                            selected = state.settings.themeMode == mode,
-                            onClick = { vm.setThemeMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
-                        ) {
-                            Text(label)
-                        }
-                    }
-                }
+                Text(
+                    stringResource(R.string.settings_dynamic_color),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = state.settings.dynamicColor,
+                    onCheckedChange = vm::setDynamicColor,
+                )
             }
-        }
 
-        SectionTitle(stringResource(R.string.settings_units_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            AnimatedVisibility(
+                visible = !state.settings.dynamicColor,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
             ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    val units = TemperatureUnit.entries
-                    units.forEachIndexed { idx, unit ->
-                        SegmentedButton(
-                            selected = state.settings.temperatureUnit == unit,
-                            onClick = { vm.setTemperatureUnit(unit) },
-                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = units.size),
-                        ) {
-                            Text(if (unit == TemperatureUnit.CELSIUS) "°C" else "°F")
-                        }
-                    }
-                }
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(500L to "0.5s", 1000L to "1s", 2000L to "2s", 5000L to "5s").forEach { (ms, label) ->
+                    listOf("Ungu", "Biru", "Hijau").forEachIndexed { idx, label ->
                         FilterChip(
-                            selected = state.settings.samplingIntervalMs == ms,
-                            onClick = { vm.setSamplingIntervalMs(ms) },
+                            selected = state.settings.accentIndex == idx,
+                            onClick = { vm.setAccentIndex(idx) },
                             label = { Text(label) },
                         )
                     }
                 }
             }
-        }
 
-        SectionTitle(stringResource(R.string.settings_overlay_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OverlayMetric.entries.forEach { m ->
-                        FilterChip(
-                            selected = m in state.settings.overlayMetrics,
-                            onClick = { vm.toggleOverlayMetric(m) },
-                            label = { Text(m.label) },
-                        )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val modes = ThemeMode.entries
+                modes.forEachIndexed { idx, mode ->
+                    val label = when (mode) {
+                        ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_system)
+                        ThemeMode.LIGHT -> stringResource(R.string.settings_theme_light)
+                        ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        if (Settings.canDrawOverlays(context)) {
-                            context.startForegroundService(Intent(context, FloatingMonitorService::class.java))
-                        } else {
-                            val intent = Intent(
-                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}"),
-                            )
-                            runCatching { context.startActivity(intent) }
-                        }
-                    }) {
-                        Text(stringResource(R.string.settings_overlay_start))
-                    }
-                    OutlinedButton(onClick = {
-                        context.stopService(Intent(context, FloatingMonitorService::class.java))
-                    }) {
-                        Text(stringResource(R.string.settings_overlay_stop))
+                    SegmentedButton(
+                        selected = state.settings.themeMode == mode,
+                        onClick = { vm.setThemeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
+                    ) {
+                        Text(label)
                     }
                 }
             }
         }
 
-        SectionTitle(stringResource(R.string.settings_privilege_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                MetricRow(
-                    stringResource(R.string.settings_privilege_mode),
-                    Metric.available(state.privilegeStatus.mode.name),
-                )
-                MetricRow(
-                    "Shizuku",
-                    Metric.available(if (state.privilegeStatus.shizukuAvailable) stringResource(R.string.status_yes) else stringResource(R.string.status_no)),
-                )
-                MetricRow(
-                    "Root",
-                    Metric.available(if (state.privilegeStatus.rootAvailable) stringResource(R.string.status_yes) else stringResource(R.string.status_no)),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
-                    }) {
-                        Text(stringResource(R.string.usage_access_open))
+        SectionCard(title = stringResource(R.string.settings_units_title)) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val units = TemperatureUnit.entries
+                units.forEachIndexed { idx, unit ->
+                    SegmentedButton(
+                        selected = state.settings.temperatureUnit == unit,
+                        onClick = { vm.setTemperatureUnit(unit) },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = units.size),
+                    ) {
+                        Text(if (unit == TemperatureUnit.CELSIUS) "°C" else "°F")
                     }
                 }
             }
-        }
 
-        SectionTitle(stringResource(R.string.settings_update_title))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MetricRow(
-                    stringResource(R.string.settings_update_current),
-                    Metric.available("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"),
-                )
-                Button(
-                    onClick = vm::checkForUpdate,
-                    enabled = !state.checkingUpdate && !state.downloadingUpdate,
-                ) {
-                    Text(
-                        if (state.checkingUpdate) {
-                            stringResource(R.string.settings_update_checking)
-                        } else {
-                            stringResource(R.string.settings_update_check)
-                        },
+                listOf(500L to "0.5s", 1000L to "1s", 2000L to "2s", 5000L to "5s").forEach { (ms, label) ->
+                    FilterChip(
+                        selected = state.settings.samplingIntervalMs == ms,
+                        onClick = { vm.setSamplingIntervalMs(ms) },
+                        label = { Text(label) },
                     )
                 }
-                when (val res = state.updateResult) {
-                    is UpdateCheckResult.UpToDate -> Text(
-                        text = stringResource(R.string.settings_update_uptodate),
-                        style = MaterialTheme.typography.bodyMedium,
+            }
+        }
+
+        SectionCard(title = stringResource(R.string.settings_overlay_title)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OverlayMetric.entries.forEach { m ->
+                    FilterChip(
+                        selected = m in state.settings.overlayMetrics,
+                        onClick = { vm.toggleOverlayMetric(m) },
+                        label = { Text(m.label) },
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(onClick = {
+                    if (Settings.canDrawOverlays(context)) {
+                        context.startForegroundService(Intent(context, FloatingMonitorService::class.java))
+                    } else {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        runCatching { context.startActivity(intent) }
+                    }
+                }) {
+                    Text(stringResource(R.string.settings_overlay_start))
+                }
+                OutlinedButton(onClick = {
+                    context.stopService(Intent(context, FloatingMonitorService::class.java))
+                }) {
+                    Text(stringResource(R.string.settings_overlay_stop))
+                }
+            }
+        }
+
+        SectionCard(
+            title = stringResource(R.string.settings_privilege_title),
+            trailing = { SpecChip(label = state.privilegeStatus.mode.name) },
+        ) {
+            LabelValue(
+                label = stringResource(R.string.settings_privilege_mode),
+                value = state.privilegeStatus.mode.name,
+            )
+            CheckRow(
+                label = "Shizuku (${if (state.privilegeStatus.shizukuAvailable) stringResource(R.string.status_yes) else stringResource(R.string.status_no)})",
+                supported = state.privilegeStatus.shizukuAvailable,
+            )
+            CheckRow(
+                label = "Root (${if (state.privilegeStatus.rootAvailable) stringResource(R.string.status_yes) else stringResource(R.string.status_no)})",
+                supported = state.privilegeStatus.rootAvailable,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                }) {
+                    Text(stringResource(R.string.usage_access_open))
+                }
+            }
+        }
+
+        SectionCard(
+            title = stringResource(R.string.settings_update_title),
+            trailing = {
+                SpecChip(label = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            },
+        ) {
+            LabelValue(
+                label = stringResource(R.string.settings_update_current),
+                value = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            )
+            Button(
+                onClick = vm::checkForUpdate,
+                enabled = !state.checkingUpdate && !state.downloadingUpdate,
+            ) {
+                Text(
+                    if (state.checkingUpdate) {
+                        stringResource(R.string.settings_update_checking)
+                    } else {
+                        stringResource(R.string.settings_update_check)
+                    },
+                )
+            }
+            when (val res = state.updateResult) {
+                is UpdateCheckResult.UpToDate -> CheckRow(
+                    label = stringResource(R.string.settings_update_uptodate),
+                    supported = true,
+                )
+                is UpdateCheckResult.UpdateAvailable -> {
+                    Text(
+                        text = stringResource(R.string.settings_update_available, res.release.tagName),
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    is UpdateCheckResult.UpdateAvailable -> {
-                        Text(
-                            text = stringResource(R.string.settings_update_available, res.release.tagName),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        if (res.release.releaseNotes.isNotBlank()) {
+                    if (res.release.releaseNotes.isNotBlank()) {
+                        MonoBox(text = res.release.releaseNotes)
+                    }
+                    if (res.release.apkDownloadUrl != null) {
+                        Button(
+                            onClick = { vm.downloadAndInstall(res.release) },
+                            enabled = !state.downloadingUpdate,
+                        ) {
                             Text(
-                                text = res.release.releaseNotes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                if (state.downloadingUpdate) {
+                                    stringResource(R.string.settings_update_downloading)
+                                } else {
+                                    stringResource(R.string.settings_update_install)
+                                },
                             )
                         }
-                        if (res.release.apkDownloadUrl != null) {
-                            Button(
-                                onClick = { vm.downloadAndInstall(res.release) },
-                                enabled = !state.downloadingUpdate,
-                            ) {
+                        if (state.downloadingUpdate) {
+                            val progress = state.downloadProgress
+                            if (progress != null) {
+                                PercentBar(percent = progress * 100f)
+                                val pct = (progress * 100).toInt()
                                 Text(
-                                    if (state.downloadingUpdate) {
-                                        stringResource(R.string.settings_update_downloading)
-                                    } else {
-                                        stringResource(R.string.settings_update_install)
-                                    },
+                                    text = "$pct% · ${formatBytes(state.downloadedBytes)} / ${formatBytes(state.totalDownloadBytes)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                Text(
+                                    text = formatBytes(state.downloadedBytes),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (state.downloadingUpdate) {
-                                val progress = state.downloadProgress
-                                if (progress != null) {
-                                    LinearProgressIndicator(
-                                        progress = { progress },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                    val pct = (progress * 100).toInt()
-                                    Text(
-                                        text = "$pct% · ${formatBytes(state.downloadedBytes)} / ${formatBytes(state.totalDownloadBytes)}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                } else {
-                                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                                    Text(
-                                        text = formatBytes(state.downloadedBytes),
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                        }
+                    } else if (res.release.htmlUrl.isNotBlank()) {
+                        OutlinedButton(onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.release.htmlUrl)))
                             }
-                        } else if (res.release.htmlUrl.isNotBlank()) {
-                            OutlinedButton(onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(res.release.htmlUrl)))
-                                }
-                            }) {
-                                Text(stringResource(R.string.settings_update_open_github))
-                            }
+                        }) {
+                            Text(stringResource(R.string.settings_update_open_github))
                         }
                     }
-                    is UpdateCheckResult.Error -> Text(
-                        text = res.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    null -> Unit
                 }
-                state.updateError?.let { err ->
-                    Text(
-                        text = err,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (state.updateError != null || state.updateResult is UpdateCheckResult.Error) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            val report = AppErrorLog.formatAll("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                            @Suppress("DEPRECATION")
-                            clipboard.setText(AnnotatedString(report))
-                        }) {
-                            Text(stringResource(R.string.settings_copy_error_log))
-                        }
-                        OutlinedButton(onClick = {
-                            exportErrorLogLauncher.launch("yourspec-error-log.txt")
-                        }) {
-                            Text(stringResource(R.string.settings_export_error_log))
-                        }
+                is UpdateCheckResult.Error -> Text(
+                    text = res.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                null -> Unit
+            }
+            state.updateError?.let { err ->
+                Text(
+                    text = err,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (state.updateError != null || state.updateResult is UpdateCheckResult.Error) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val report = AppErrorLog.formatAll("v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                        @Suppress("DEPRECATION")
+                        clipboard.setText(AnnotatedString(report))
+                    }) {
+                        Text(stringResource(R.string.settings_copy_error_log))
+                    }
+                    OutlinedButton(onClick = {
+                        exportErrorLogLauncher.launch("yourspec-error-log.txt")
+                    }) {
+                        Text(stringResource(R.string.settings_export_error_log))
                     }
                 }
             }
