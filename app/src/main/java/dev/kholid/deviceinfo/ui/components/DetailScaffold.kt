@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -103,9 +104,9 @@ fun SectionTitle(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.4.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(top = 4.dp),
     )
 }
@@ -161,7 +162,7 @@ fun MenuEntryCard(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "menuCardScale",
     )
-    Card(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -172,11 +173,8 @@ fun MenuEntryCard(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick,
-            ),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+            )
+            .glassSurface(),
     ) {
         Row(
             modifier = Modifier
@@ -223,7 +221,7 @@ fun CompactTileCard(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "tileCardScale",
     )
-    Card(
+    Box(
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
@@ -233,11 +231,8 @@ fun CompactTileCard(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick,
-            ),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+            )
+            .glassSurface(),
     ) {
         Column(
             modifier = Modifier
