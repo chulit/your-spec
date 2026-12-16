@@ -1,12 +1,16 @@
 package dev.kholid.deviceinfo.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
@@ -27,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -123,8 +130,15 @@ fun MainScreen(
                     Box(
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.tertiary,
+                                    ),
+                                ),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -139,7 +153,7 @@ fun MainScreen(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.SemiBold,
                         ),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier
                             .weight(1f)
                             .padding(horizontal = 12.dp),
@@ -166,13 +180,33 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     tabs.forEach { tab ->
                         val selected = tab.route == selectedTabRoute
-                        Column(
+                        val pillColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            animationSpec = spring(stiffness = 300f),
+                            label = "tabPill",
+                        )
+                        Box(
                             modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(pillColor)
+                                .border(
+                                    1.dp,
+                                    if (selected) {
+                                        Color.Transparent
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    RoundedCornerShape(50),
+                                )
                                 .clickable {
                                     navController.navigate(tab.route) {
                                         popUpTo(navController.graph.findStartDestination().id) {
@@ -182,14 +216,13 @@ fun MainScreen(
                                         restoreState = true
                                     }
                                 }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
                         ) {
                             Text(
                                 text = stringResource(tab.labelRes),
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
+                                    MaterialTheme.colorScheme.onPrimary
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 },
@@ -197,30 +230,28 @@ fun MainScreen(
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 6.dp)
-                                    .height(3.dp)
-                                    .fillMaxWidth()
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.background
-                                        },
-                                    ),
-                            )
                         }
                     }
                 }
             }
         },
     ) { innerPadding ->
+        val glow = MaterialTheme.colorScheme.primary
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(glow.copy(alpha = 0.14f), Color.Transparent),
+                        radius = 900f,
+                    ),
+                ),
+        ) {
         NavHost(
             navController = navController,
             startDestination = TopLevelDestination.DASHBOARD.route,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.fillMaxSize(),
             enterTransition = {
                 val target = targetState.destination.route.orEmpty()
                 if (target.startsWith("hardware/") || target.startsWith("tools/")) {
@@ -421,6 +452,7 @@ fun MainScreen(
                     appUpdater = appUpdater,
                 )
             }
+        }
         }
     }
 }
