@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +18,7 @@ import dev.kholid.deviceinfo.domain.model.HealthArea
 import dev.kholid.deviceinfo.domain.model.HealthComponent
 import dev.kholid.deviceinfo.domain.model.HealthSummary
 import dev.kholid.deviceinfo.ui.components.MetricRing
+import dev.kholid.deviceinfo.ui.components.SectionCard
 import dev.kholid.deviceinfo.ui.components.statusText
 
 @Composable
@@ -27,22 +26,10 @@ fun HealthCard(
     health: HealthSummary,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
+    SectionCard(
+        title = stringResource(R.string.health_title),
+        modifier = modifier,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.health_title),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -55,7 +42,6 @@ fun HealthCard(
                     health.components.forEach { HealthRow(it) }
                 }
             }
-        }
     }
 }
 
