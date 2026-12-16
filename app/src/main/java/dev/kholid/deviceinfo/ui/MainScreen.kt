@@ -114,7 +114,7 @@ fun MainScreen(
                     .background(MaterialTheme.colorScheme.background)
                     .statusBarsPadding(),
             ) {
-                if (currentRoute?.contains('/') != true) Row(
+                if (currentRoute == TopLevelDestination.DASHBOARD.route) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
