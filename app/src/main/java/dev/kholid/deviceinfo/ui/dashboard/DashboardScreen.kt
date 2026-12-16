@@ -1,6 +1,8 @@
 package dev.kholid.deviceinfo.ui.dashboard
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +43,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -177,6 +180,17 @@ private fun UnavailableState(
 }
 
 @Composable
+private fun animatedPercent(value: Float?): String {
+    val target = value?.toInt()
+    val animated by animateIntAsState(
+        targetValue = target ?: 0,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 160f),
+        label = "animatedPercent",
+    )
+    return if (target == null) "—" else "$animated%"
+}
+
+@Composable
 private fun DashboardContent(
     state: DashboardUiState.Content,
     cores: List<CpuCore>,
@@ -197,12 +211,13 @@ private fun DashboardContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SectionCard(
             title = stringResource(R.string.gauge_cpu),
             onClick = { onOpen("hardware/cpu") },
+            enterDelayMillis = 0,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -216,9 +231,7 @@ private fun DashboardContent(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                BigValue(
-                    text = live.cpuLoad.value?.let { "${it.toInt()}%" } ?: "—",
-                )
+                BigValue(text = animatedPercent(live.cpuLoad.value))
             }
             if (cores.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,6 +246,7 @@ private fun DashboardContent(
                                         stringResource(R.string.cpu_freq_mhz, (khz / 1000).toInt())
                                     } ?: "—",
                                     style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = FontFamily.Monospace,
                                         fontFeatureSettings = "tnum",
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -254,16 +268,15 @@ private fun DashboardContent(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SectionCard(
                 title = stringResource(R.string.gauge_battery),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1.25f),
                 onClick = { onOpen("hardware/battery") },
+                enterDelayMillis = 60,
             ) {
                 Row(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    BigValue(
-                        text = live.batteryLevel.value?.let { "${it.toInt()}%" } ?: "—",
-                    )
+                    BigValue(text = animatedPercent(live.batteryLevel.value))
                     Text(
                         text = live.batteryTemperatureC.value?.let {
                             stringResource(R.string.gauge_temperature_value, it)
@@ -277,8 +290,9 @@ private fun DashboardContent(
             }
             SectionCard(
                 title = stringResource(R.string.hardware_thermal_title),
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(0.85f),
                 onClick = { onOpen("hardware/thermal") },
+                enterDelayMillis = 110,
             ) {
                 LabelValue(
                     label = stringResource(R.string.health_thermal),
@@ -292,15 +306,27 @@ private fun DashboardContent(
                 title = stringResource(R.string.gauge_memory),
                 modifier = Modifier.weight(1f),
                 onClick = { onOpen("hardware/memory") },
+                enterDelayMillis = 160,
             ) {
-                PercentRing(percent = live.memoryUsed.value)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PercentRing(percent = live.memoryUsed.value)
+                }
             }
             SectionCard(
                 title = stringResource(R.string.hardware_storage_title),
                 modifier = Modifier.weight(1f),
                 onClick = { onOpen("hardware/storage") },
+                enterDelayMillis = 210,
             ) {
-                PercentRing(percent = live.storageUsed.value)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PercentRing(percent = live.storageUsed.value)
+                }
             }
         }
 
@@ -359,7 +385,7 @@ private fun IdentityCard(
         }
     }
 
-    SectionCard(title = null, modifier = modifier) {
+    SectionCard(title = null, modifier = modifier, enterDelayMillis = 260) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -390,7 +416,7 @@ private fun IdentityCard(
                         identity.model.value,
                     ).joinToString(" ").ifBlank { statusText(identity.model.status) },
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 identity.soc.value?.let { soc ->
                     Text(
