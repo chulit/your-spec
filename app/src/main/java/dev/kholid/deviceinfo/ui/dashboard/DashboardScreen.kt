@@ -170,7 +170,6 @@ private fun DashboardContent(
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        IdentityCard(identity = state.identity)
         Text(
             text = stringResource(R.string.dashboard_live_title),
             style = MaterialTheme.typography.titleMedium,
@@ -204,6 +203,7 @@ private fun DashboardContent(
             )
         }
         HealthCard(health = health)
+        IdentityCard(identity = state.identity)
     }
 }
 

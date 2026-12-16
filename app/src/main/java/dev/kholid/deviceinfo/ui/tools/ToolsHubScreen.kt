@@ -3,10 +3,7 @@ package dev.kholid.deviceinfo.ui.tools
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -82,25 +79,14 @@ fun ToolsHubScreen(
             val items = grouped[group].orEmpty()
             if (items.isNotEmpty()) {
                 SectionTitle(stringResource(group.titleRes))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items.chunked(2).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            row.forEach { tool ->
-                                CompactTileCard(
-                                    badge = tool.badge,
-                                    title = stringResource(tool.titleRes),
-                                    subtitle = stringResource(tool.subtitleRes),
-                                    onClick = { onOpenTool(tool.route) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (row.size == 1) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            }
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items.forEach { tool ->
+                        CompactTileCard(
+                            badge = tool.badge,
+                            title = stringResource(tool.titleRes),
+                            subtitle = stringResource(tool.subtitleRes),
+                            onClick = { onOpenTool(tool.route) },
+                        )
                     }
                 }
             }

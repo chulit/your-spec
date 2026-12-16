@@ -2,10 +2,7 @@ package dev.kholid.deviceinfo.ui.hardware
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -71,37 +68,26 @@ fun HardwareRoute(
         )
 
         SectionTitle(stringResource(R.string.hardware_group_compute))
-        TileGrid(compute)
+        HardwareEntries(compute)
 
         SectionTitle(stringResource(R.string.hardware_group_power_panel))
-        TileGrid(panelAndPower)
+        HardwareEntries(panelAndPower)
 
         SectionTitle(stringResource(R.string.hardware_group_io))
-        TileGrid(ioAndOptics)
+        HardwareEntries(ioAndOptics)
     }
 }
 
 @Composable
-private fun TileGrid(items: List<HardwareTileSpec>) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.chunked(2).forEach { row ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                row.forEach { item ->
-                    CompactTileCard(
-                        badge = item.badge,
-                        title = stringResource(item.titleRes),
-                        subtitle = stringResource(item.subtitleRes),
-                        onClick = item.onClick,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (row.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-            }
+private fun HardwareEntries(items: List<HardwareTileSpec>) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        items.forEach { item ->
+            CompactTileCard(
+                badge = item.badge,
+                title = stringResource(item.titleRes),
+                subtitle = stringResource(item.subtitleRes),
+                onClick = item.onClick,
+            )
         }
     }
 }
