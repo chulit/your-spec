@@ -173,7 +173,7 @@ fun MenuEntryCard(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick,
-            ),
+            )
             .glassSurface(),
     ) {
         Row(
@@ -231,7 +231,7 @@ fun CompactTileCard(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
                 onClick = onClick,
-            ),
+            )
             .glassSurface(),
     ) {
         Column(
