@@ -1,16 +1,43 @@
 package dev.kholid.deviceinfo.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -65,19 +92,75 @@ fun MainScreen(
     val currentRoute = backStackEntry?.destination?.route
     val reducedMotion = rememberReducedMotion()
 
+    val tabs = listOf(
+        TopTab(TopLevelDestination.DASHBOARD.route, R.string.tab_dashboard),
+        TopTab(TopLevelDestination.HARDWARE.route, R.string.tab_hardware),
+        TopTab("hardware/battery", R.string.battery_title),
+        TopTab("hardware/connectivity", R.string.tab_network),
+        TopTab("hardware/camera", R.string.camera_title),
+        TopTab("hardware/sensors", R.string.sensors_title),
+        TopTab(TopLevelDestination.TOOLS.route, R.string.tab_tools),
+        TopTab(TopLevelDestination.BENCHMARK.route, R.string.tab_benchmark),
+        TopTab(TopLevelDestination.SETTINGS.route, R.string.tab_settings),
+    )
+    val selectedTabRoute = when {
+        currentRoute == null -> TopLevelDestination.DASHBOARD.route
+        tabs.any { it.route == currentRoute } -> currentRoute
+        currentRoute.startsWith("hardware/") -> TopLevelDestination.HARDWARE.route
+        currentRoute.startsWith("tools/") -> TopLevelDestination.TOOLS.route
+        else -> currentRoute
+    }
+
     Scaffold(
         modifier = modifier,
-        bottomBar = {
-            NavigationBar {
-                TopLevelDestination.entries.forEach { destination ->
-                    NavigationBarItem(
-                        selected = currentRoute == destination.route ||
-                            (destination == TopLevelDestination.HARDWARE &&
-                                currentRoute?.startsWith("hardware/") == true) ||
-                            (destination == TopLevelDestination.TOOLS &&
-                                currentRoute?.startsWith("tools/") == true),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding(),
+            ) {
+                if (currentRoute == TopLevelDestination.DASHBOARD.route) Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.tertiary,
+                                    ),
+                                ),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp),
+                    )
+                    IconButton(
                         onClick = {
-                            navController.navigate(destination.route) {
+                            navController.navigate(TopLevelDestination.SETTINGS.route) {
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
@@ -85,24 +168,90 @@ fun MainScreen(
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(destination.icon, contentDescription = null) },
-                        label = {
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Settings,
+                            contentDescription = stringResource(R.string.tab_settings),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tabs.forEach { tab ->
+                        val selected = tab.route == selectedTabRoute
+                        val pillColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            animationSpec = spring(stiffness = 300f),
+                            label = "tabPill",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(pillColor)
+                                .border(
+                                    1.dp,
+                                    if (selected) {
+                                        Color.Transparent
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                    RoundedCornerShape(50),
+                                )
+                                .clickable {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                        ) {
                             Text(
-                                text = stringResource(destination.labelRes),
+                                text = stringResource(tab.labelRes),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        },
-                    )
+                        }
+                    }
                 }
             }
         },
     ) { innerPadding ->
+        val glow = MaterialTheme.colorScheme.primary
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(glow.copy(alpha = 0.14f), Color.Transparent),
+                        radius = 900f,
+                    ),
+                ),
+        ) {
         NavHost(
             navController = navController,
             startDestination = TopLevelDestination.DASHBOARD.route,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.fillMaxSize(),
             enterTransition = {
                 val target = targetState.destination.route.orEmpty()
                 if (target.startsWith("hardware/") || target.startsWith("tools/")) {
@@ -137,7 +286,10 @@ fun MainScreen(
             },
         ) {
             composable(TopLevelDestination.DASHBOARD.route) {
-                DashboardRoute(repository = repository)
+                DashboardRoute(
+                    repository = repository,
+                    onOpen = { route -> navController.navigate(route) },
+                )
             }
             composable(TopLevelDestination.HARDWARE.route) {
                 HardwareRoute(
@@ -301,5 +453,11 @@ fun MainScreen(
                 )
             }
         }
+        }
     }
 }
+
+private data class TopTab(
+    val route: String,
+    val labelRes: Int,
+)

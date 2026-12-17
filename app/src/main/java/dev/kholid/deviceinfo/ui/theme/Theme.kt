@@ -16,16 +16,56 @@ fun DeviceInfoTheme(
     accentIndex: Int = 0,
     content: @Composable () -> Unit,
 ) {
+    val neutral = if (darkTheme) DarkColors else LightColors
     val baseScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            val dynamic =
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            // Warna dinamis hanya untuk aksen di mode terang; latar dan
+            // kartu tetap netral agar rasa visualnya konsisten. Mode gelap
+            // dikunci ke hijau neon di bawah.
+            dynamic.copy(
+                background = neutral.background,
+                onBackground = neutral.onBackground,
+                surface = neutral.surface,
+                onSurface = neutral.onSurface,
+                surfaceVariant = neutral.surfaceVariant,
+                onSurfaceVariant = neutral.onSurfaceVariant,
+                surfaceContainerLowest = neutral.surfaceContainerLowest,
+                surfaceContainerLow = neutral.surfaceContainerLow,
+                surfaceContainer = neutral.surfaceContainer,
+                surfaceContainerHigh = neutral.surfaceContainerHigh,
+                surfaceContainerHighest = neutral.surfaceContainerHighest,
+                outline = neutral.outline,
+                outlineVariant = neutral.outlineVariant,
+            )
         }
-        darkTheme -> DarkColors
-        else -> LightColors
+        else -> neutral
     }
 
-    val colorScheme = if (!dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+    val colorScheme = if (darkTheme) {
+        // Mode gelap adalah identitas visual aplikasi: hijau neon tetap,
+        // pilihan aksen manual tetap dihormati, warna wallpaper tidak
+        // menggesernya.
+        when (accentIndex) {
+            1 -> baseScheme.copy(
+                primary = Color(0xFF4DD8FF),
+                onPrimary = Color(0xFF03131A),
+                primaryContainer = Color(0xFF06303D),
+            )
+            2 -> baseScheme.copy(
+                primary = Color(0xFF8CFFB0),
+                onPrimary = Color(0xFF03130A),
+                primaryContainer = Color(0xFF06351A),
+            )
+            else -> baseScheme.copy(
+                primary = AccentGreen,
+                onPrimary = Color(0xFF03130A),
+                primaryContainer = Color(0xFF06351A),
+            )
+        }
+    } else if (!dynamicColor || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
         when (accentIndex) {
             1 -> baseScheme.copy(
                 primary = if (darkTheme) Color(0xFF7FD0FF) else Color(0xFF006494),

@@ -2,17 +2,19 @@ package dev.kholid.deviceinfo.ui.tools
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -20,9 +22,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,9 +35,13 @@ import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.UsageTimeRange
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
+import dev.kholid.deviceinfo.ui.components.BigValue
 import dev.kholid.deviceinfo.ui.components.DetailScaffold
 import dev.kholid.deviceinfo.ui.components.LifecycleStartStop
 import dev.kholid.deviceinfo.ui.components.LoadingStateBox
+import dev.kholid.deviceinfo.ui.components.PercentBar
+import dev.kholid.deviceinfo.ui.components.SectionCard
+import dev.kholid.deviceinfo.ui.components.SpecChip
 import dev.kholid.deviceinfo.ui.components.UnavailableStateBox
 import dev.kholid.deviceinfo.ui.components.formatBytes
 
@@ -59,21 +68,49 @@ fun ScreenTimeRoute(
                 modifier = contentMod,
             )
             is ScreenTimeUiState.Content -> Column(
-                modifier = contentMod.fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = contentMod.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                UsageRangeSelector(
-                    ranges = UsageTimeRange.entries,
-                    selected = s.range,
-                    onSelect = vm::selectRange,
-                )
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(s.items, key = { it.packageName }) { item ->
-                        UsageRowCard(
-                            title = item.appName,
-                            subtitle = item.packageName,
-                            value = formatDurationMs(item.foregroundTimeMs),
+                SectionCard(title = stringResource(R.string.tool_screentime_title)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BigValue(
+                            text = if (s.items.isEmpty()) {
+                                "—"
+                            } else {
+                                formatDurationMs(s.items.sumOf { it.foregroundTimeMs })
+                            },
                         )
+                        SpecChip(label = "${s.items.size} aplikasi")
+                    }
+                    UsageRangeSelector(
+                        ranges = UsageTimeRange.entries,
+                        selected = s.range,
+                        onSelect = vm::selectRange,
+                    )
+                }
+                if (s.items.isEmpty()) {
+                    SectionCard(title = null) {
+                        Text(
+                            text = stringResource(R.string.status_unavailable),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    val maxMs = s.items.maxOf { it.foregroundTimeMs }.coerceAtLeast(1L)
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(s.items, key = { it.packageName }) { item ->
+                            UsageRowCard(
+                                title = item.appName,
+                                subtitle = item.packageName,
+                                value = formatDurationMs(item.foregroundTimeMs),
+                                percent = item.foregroundTimeMs * 100f / maxMs,
+                            )
+                        }
                     }
                 }
             }
@@ -104,21 +141,49 @@ fun NetworkUsageRoute(
                 modifier = contentMod,
             )
             is NetworkUsageUiState.Content -> Column(
-                modifier = contentMod.fillMaxSize().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = contentMod.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                UsageRangeSelector(
-                    ranges = listOf(UsageTimeRange.SEVEN_DAYS, UsageTimeRange.THIRTY_DAYS),
-                    selected = s.range,
-                    onSelect = vm::selectRange,
-                )
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(s.items, key = { it.packageName }) { item ->
-                        UsageRowCard(
-                            title = item.appName,
-                            subtitle = "↓ ${formatBytes(item.rxBytes)} · ↑ ${formatBytes(item.txBytes)}",
-                            value = formatBytes(item.totalBytes),
+                SectionCard(title = stringResource(R.string.tool_netusage_title)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BigValue(
+                            text = if (s.items.isEmpty()) {
+                                "—"
+                            } else {
+                                formatBytes(s.items.sumOf { it.totalBytes })
+                            },
                         )
+                        SpecChip(label = "${s.items.size} aplikasi")
+                    }
+                    UsageRangeSelector(
+                        ranges = listOf(UsageTimeRange.SEVEN_DAYS, UsageTimeRange.THIRTY_DAYS),
+                        selected = s.range,
+                        onSelect = vm::selectRange,
+                    )
+                }
+                if (s.items.isEmpty()) {
+                    SectionCard(title = null) {
+                        Text(
+                            text = stringResource(R.string.status_unavailable),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    val maxBytes = s.items.maxOf { it.totalBytes }.coerceAtLeast(1L)
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(s.items, key = { it.packageName }) { item ->
+                            UsageRowCard(
+                                title = item.appName,
+                                subtitle = "↓ ${formatBytes(item.rxBytes)} · ↑ ${formatBytes(item.txBytes)}",
+                                value = formatBytes(item.totalBytes),
+                                percent = item.totalBytes * 100f / maxBytes,
+                            )
+                        }
                     }
                 }
             }
@@ -150,27 +215,59 @@ private fun UsageRangeSelector(
     }
 }
 
+/** Baris aplikasi: avatar inisial, nama + package, nilai hijau, bar relatif. */
 @Composable
 private fun UsageRowCard(
     title: String,
     subtitle: String,
     value: String,
+    percent: Float,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    SectionCard(title = null) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = title.firstOrNull()?.uppercase() ?: "—",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
-            Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
+        PercentBar(percent = percent)
     }
 }
 
@@ -182,15 +279,18 @@ private fun UsageAccessUnavailable(
 ) {
     if (status == DataStatus.PermissionRequired) {
         Column(
-            modifier = modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = stringResource(R.string.usage_access_guide),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Button(onClick = onOpenSettings) {
-                Text(stringResource(R.string.usage_access_open))
+            SectionCard(title = null) {
+                Text(
+                    text = stringResource(R.string.usage_access_guide),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Button(onClick = onOpenSettings) {
+                    Text(stringResource(R.string.usage_access_open))
+                }
             }
         }
     } else {

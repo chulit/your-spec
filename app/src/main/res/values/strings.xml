@@ -7,9 +7,11 @@
     <string name="tab_tools">Alat</string>
     <string name="tab_benchmark">Uji Performa</string>
     <string name="tab_settings">Pengaturan</string>
+    <string name="tab_network">Jaringan</string>
 
     <string name="dashboard_title">Ringkasan Perangkat</string>
     <string name="dashboard_live_title">Metrik Langsung</string>
+    <string name="dashboard_cpu_load">Beban CPU: %1$d%%</string>
     <string name="label_manufacturer">Produsen</string>
     <string name="label_model">Model</string>
     <string name="label_soc">SoC</string>
