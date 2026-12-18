@@ -81,7 +81,7 @@ fun DetailScaffold(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
                 ),
                 title = { Text(title) },
                 navigationIcon = {
@@ -104,9 +104,9 @@ fun SectionTitle(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.4.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        text = "┌─ " + text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(top = 4.dp),
     )
 }
@@ -179,7 +179,7 @@ fun MenuEntryCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(
@@ -237,7 +237,7 @@ fun CompactTileCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
