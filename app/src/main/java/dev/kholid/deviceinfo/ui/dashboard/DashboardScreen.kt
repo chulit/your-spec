@@ -1,9 +1,12 @@
 package dev.kholid.deviceinfo.ui.dashboard
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,6 +66,7 @@ import dev.kholid.deviceinfo.ui.components.SectionCard
 import dev.kholid.deviceinfo.ui.components.ShortcutTile
 import dev.kholid.deviceinfo.ui.components.statusText
 import dev.kholid.deviceinfo.ui.theme.DeviceInfoTheme
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @Composable
@@ -107,11 +111,21 @@ fun DashboardScreen(
     cores: List<CpuCore> = emptyList(),
     onOpen: (String) -> Unit = {},
 ) {
-    Crossfade(
+    // Kunci konten per fase, bukan per instance state: emisi live tiap
+    // detik harus memperbarui isi di tempat, bukan memicu transisi dan
+    // animasi masuk ulang yang membuat halaman berkedip.
+    AnimatedContent(
         targetState = state,
-        animationSpec = tween(durationMillis = 220),
+        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(220)) },
+        contentKey = { current ->
+            when (current) {
+                DashboardUiState.Loading -> "loading"
+                is DashboardUiState.Unavailable -> "unavailable"
+                is DashboardUiState.Content -> "content"
+            }
+        },
         modifier = modifier,
-        label = "dashboardStateCrossfade",
+        label = "dashboardState",
     ) { current ->
         when (current) {
             DashboardUiState.Loading -> LoadingState()
@@ -175,9 +189,10 @@ private fun UnavailableState(
     }
 }
 
+/** Nilai live di model berupa fraksi 0..1; tampilkan sebagai persen. */
 @Composable
 private fun animatedPercent(value: Float?): String {
-    val target = value?.toInt()
+    val target = value?.let { (it * 100f).roundToInt() }
     val animated by animateIntAsState(
         targetValue = target ?: 0,
         animationSpec = spring(dampingRatio = 0.9f, stiffness = 160f),
@@ -198,7 +213,7 @@ private fun DashboardContent(
     val cpuSamples = remember { mutableStateListOf<Float>() }
     LaunchedEffect(live.cpuLoad.value) {
         live.cpuLoad.value?.let { value ->
-            cpuSamples.add(value)
+            cpuSamples.add(value * 100f)
             while (cpuSamples.size > 60) cpuSamples.removeAt(0)
         }
     }
@@ -258,7 +273,7 @@ private fun DashboardContent(
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            BlockBar(percent = core.load.value, blocks = 10)
+                            BlockBar(percent = core.load.value?.times(100f), blocks = 10)
                         }
                     }
                 }
@@ -292,7 +307,7 @@ private fun DashboardContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            BlockBar(percent = live.batteryLevel.value)
+            BlockBar(percent = live.batteryLevel.value?.times(100f))
         }
 
         // RAM dan penyimpanan berdampingan.
@@ -304,7 +319,7 @@ private fun DashboardContent(
                 enterDelayMillis = 110,
             ) {
                 BigValue(text = animatedPercent(live.memoryUsed.value))
-                BlockBar(percent = live.memoryUsed.value, blocks = 10)
+                BlockBar(percent = live.memoryUsed.value?.times(100f), blocks = 10)
             }
             SectionCard(
                 title = stringResource(R.string.hardware_storage_title),
@@ -313,7 +328,7 @@ private fun DashboardContent(
                 enterDelayMillis = 160,
             ) {
                 BigValue(text = animatedPercent(live.storageUsed.value))
-                BlockBar(percent = live.storageUsed.value, blocks = 10)
+                BlockBar(percent = live.storageUsed.value?.times(100f), blocks = 10)
             }
         }
 
