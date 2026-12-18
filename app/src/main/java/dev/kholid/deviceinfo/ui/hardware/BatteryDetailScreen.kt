@@ -68,6 +68,7 @@ fun BatteryScreen(
         title = stringResource(R.string.battery_title),
         onBack = onBack,
         modifier = modifier,
+        showBack = false,
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (state) {

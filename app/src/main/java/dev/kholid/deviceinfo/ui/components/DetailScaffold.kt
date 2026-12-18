@@ -11,23 +11,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -67,32 +66,55 @@ fun LifecycleStartStop(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Kerangka layar detail/tab.
+ *
+ * Header dibuat manual (bukan TopAppBar) supaya tidak menambahkan inset
+ * status bar kedua di bawah baris tab — itu penyebab jarak atas yang
+ * terlalu jauh. Layar yang merupakan tab memakai [showBack] = false:
+ * tanpa panah back, judul rapat ke baris tab seperti layar Alat.
+ * Panah back hanya untuk layar detail turunan.
+ */
 @Composable
 fun DetailScaffold(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    showBack: Boolean = true,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                ),
-                title = { Text(title) },
-                navigationIcon = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Tab: judul sejajar persis dengan layar Alat/Perangkat
+                    // (padding kolom 12 + judul 4). Detail: lebih rapat.
+                    .padding(horizontal = 12.dp, vertical = if (showBack) 4.dp else 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showBack) {
                     IconButton(onClick = onBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
-                },
-            )
+                } else {
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = if (showBack) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.padding(vertical = 4.dp),
+                )
+            }
         },
         content = content,
     )
