@@ -13,17 +13,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,26 +47,18 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /**
- * Permukaan glass bersama: isian semi-transparan bergradasi halus dari
- * atas, border terang 1dp, bayangan lembut. Dipakai semua kartu agar
- * seluruh layar satu rasa.
+ * Panel terminal bersama: isian datar nyaris sewarna latar, bingkai
+ * garis tipis 1dp, sudut kotak. Nama lama dipertahankan agar semua
+ * pemanggil tidak perlu berubah.
  */
 @Composable
 fun Modifier.glassSurface(
-    shape: RoundedCornerShape = RoundedCornerShape(24.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(2.dp),
 ): Modifier {
     val scheme = MaterialTheme.colorScheme
     return this
-        .shadow(elevation = 10.dp, shape = shape, clip = false)
         .clip(shape)
-        .background(
-            Brush.verticalGradient(
-                colors = listOf(
-                    scheme.surfaceContainerHigh,
-                    scheme.surfaceContainerLow,
-                ),
-            ),
-        )
+        .background(scheme.surfaceContainerLow)
         .border(1.dp, scheme.outlineVariant, shape)
 }
 
@@ -98,7 +84,7 @@ fun Modifier.enterFade(delayMillis: Int = 0): Modifier {
     }
 }
 
-/** Kartu seksi glass dengan judul kecil uppercase beraksen neon. */
+/** Panel seksi terminal dengan judul "┌─" hijau fosfor. */
 @Composable
 fun SectionCard(
     title: String?,
@@ -108,7 +94,7 @@ fun SectionCard(
     enterDelayMillis: Int = 0,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(2.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -117,8 +103,8 @@ fun SectionCard(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (title != null || trailing != null) {
                 Row(
@@ -129,20 +115,17 @@ fun SectionCard(
                     if (title != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary),
+                            Text(
+                                text = "┌─",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = title.uppercase(),
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    letterSpacing = 1.4.sp,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     } else {
@@ -166,8 +149,8 @@ fun LabelValue(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
@@ -211,7 +194,7 @@ fun LabelValueGrid(
     }
 }
 
-/** Chip neon: isian aksen transparan + border aksen. */
+/** Chip terminal kotak: isian aksen transparan + border aksen. */
 @Composable
 fun SpecChip(
     label: String,
@@ -220,9 +203,9 @@ fun SpecChip(
     val primary = MaterialTheme.colorScheme.primary
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(2.dp))
             .background(primary.copy(alpha = 0.12f))
-            .border(1.dp, primary.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .border(1.dp, primary.copy(alpha = 0.55f), RoundedCornerShape(2.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Text(
@@ -236,7 +219,7 @@ fun SpecChip(
     }
 }
 
-/** Baris dukungan fitur: lingkaran neon terisi centang gelap, atau silang abu. */
+/** Baris dukungan fitur: [✓] fosfor, [✗] redup, [?] belum diketahui. */
 @Composable
 fun CheckRow(
     label: String,
@@ -248,31 +231,21 @@ fun CheckRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val primary = MaterialTheme.colorScheme.primary
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(
-                    if (supported == true) {
-                        primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f)
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (supported == true) Icons.Filled.Check else Icons.Filled.Close,
-                contentDescription = null,
-                tint = if (supported == true) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(13.dp),
-            )
-        }
+        Text(
+            text = when (supported) {
+                true -> "[✓]"
+                false -> "[✗]"
+                null -> "[?]"
+            },
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = FontFamily.Monospace,
+            ),
+            color = if (supported == true) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
@@ -294,12 +267,12 @@ fun MonoBox(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(2.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .border(
                 1.dp,
                 MaterialTheme.colorScheme.outlineVariant,
-                RoundedCornerShape(14.dp),
+                RoundedCornerShape(2.dp),
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
@@ -337,40 +310,47 @@ fun PercentRing(
     }
 }
 
-/** Bar persen neon bergradasi di atas track gelap, beranimasi spring. */
+/** Bar blok terminal: ▓ terisi, ░ kosong, plus persen di ujung. */
 @Composable
 fun PercentBar(
     percent: Float?,
     modifier: Modifier = Modifier,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val fraction by animateFloatAsState(
-        targetValue = ((percent ?: 0f) / 100f).coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 180f),
-        label = "percentBar",
-    )
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(50))
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(primary.copy(alpha = 0.55f), primary),
-                    ),
-                ),
-        )
-    }
+    BlockBar(percent = percent, modifier = modifier)
 }
 
-/** Angka besar neon monospace, mis. level baterai atau beban CPU. */
+/** Bar blok monospace ala htop, dipakai dashboard dan layar detail. */
+@Composable
+fun BlockBar(
+    percent: Float?,
+    modifier: Modifier = Modifier,
+    blocks: Int = 20,
+    showPercent: Boolean = true,
+) {
+    val fraction = ((percent ?: 0f) / 100f).coerceIn(0f, 1f)
+    val filled = (fraction * blocks).toInt().coerceIn(0, blocks)
+    val bar = "▓".repeat(filled) + "░".repeat(blocks - filled)
+    Text(
+        text = if (showPercent) {
+            bar + " " + (percent?.let { "${it.toInt()}%" } ?: "—")
+        } else {
+            bar
+        },
+        style = MaterialTheme.typography.bodyMedium.copy(
+            fontFamily = FontFamily.Monospace,
+            fontFeatureSettings = "tnum",
+        ),
+        color = if (percent == null) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        modifier = modifier,
+        maxLines = 1,
+    )
+}
+
+/** Angka besar terang monospace, mis. level baterai atau beban CPU. */
 @Composable
 fun BigValue(
     text: String,
@@ -384,14 +364,14 @@ fun BigValue(
             fontFeatureSettings = "tnum",
             letterSpacing = (-1).sp,
         ),
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** Tile pintasan glass: ikon dalam lingkaran neon transparan, label di bawah. */
+/** Tile pintasan terminal: panel kotak, ikon fosfor, label monospace. */
 @Composable
 fun ShortcutTile(
     icon: ImageVector,
@@ -413,31 +393,22 @@ fun ShortcutTile(
                 scaleX = scale
                 scaleY = scale
             }
-            .glassSurface(RoundedCornerShape(20.dp))
+            .glassSurface(RoundedCornerShape(2.dp))
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 16.dp, horizontal = 6.dp),
+                .padding(vertical = 12.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(9.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(primary.copy(alpha = 0.14f))
-                    .border(1.dp, primary.copy(alpha = 0.4f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = primary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = primary,
+                modifier = Modifier.size(22.dp),
+            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -459,7 +430,7 @@ fun AreaChart(
     modifier: Modifier = Modifier,
 ) {
     val lineColor = MaterialTheme.colorScheme.primary
-    Canvas(modifier = modifier.fillMaxWidth().height(72.dp)) {
+    Canvas(modifier = modifier.fillMaxWidth().height(56.dp)) {
         if (samples.size < 2) return@Canvas
         val maxValue = 100f
         val stepX = size.width / (samples.size - 1).coerceAtLeast(1)
@@ -478,7 +449,7 @@ fun AreaChart(
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
-                colors = listOf(lineColor.copy(alpha = 0.38f), lineColor.copy(alpha = 0.02f)),
+                colors = listOf(lineColor.copy(alpha = 0.14f), lineColor.copy(alpha = 0.14f)),
             ),
         )
         val linePath = Path().apply {
@@ -486,17 +457,11 @@ fun AreaChart(
                 if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
             }
         }
-        // Glow: garis tebal transparan di bawah garis utama.
-        drawPath(
-            path = linePath,
-            color = lineColor.copy(alpha = 0.3f),
-            style = Stroke(width = 7f, cap = StrokeCap.Round),
-        )
         drawPath(
             path = linePath,
             color = lineColor,
-            style = Stroke(width = 2.5f, cap = StrokeCap.Round),
+            style = Stroke(width = 1.6f, cap = StrokeCap.Square),
         )
-        drawCircle(color = lineColor, radius = 4f, center = points.last())
+        
     }
 }

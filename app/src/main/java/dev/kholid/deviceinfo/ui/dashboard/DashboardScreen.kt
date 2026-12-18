@@ -4,7 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -60,11 +58,9 @@ import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import dev.kholid.deviceinfo.ui.components.AreaChart
 import dev.kholid.deviceinfo.ui.components.BigValue
-import dev.kholid.deviceinfo.ui.components.LabelValue
-import dev.kholid.deviceinfo.ui.components.PercentRing
+import dev.kholid.deviceinfo.ui.components.BlockBar
 import dev.kholid.deviceinfo.ui.components.SectionCard
 import dev.kholid.deviceinfo.ui.components.ShortcutTile
-import dev.kholid.deviceinfo.ui.components.SpecChip
 import dev.kholid.deviceinfo.ui.components.statusText
 import dev.kholid.deviceinfo.ui.theme.DeviceInfoTheme
 import kotlinx.coroutines.delay
@@ -198,7 +194,7 @@ private fun DashboardContent(
     modifier: Modifier = Modifier,
 ) {
     val live = state.live
-    // Sampel beban CPU nyata selama layar terbuka, untuk grafik area.
+    // Sampel beban CPU nyata selama layar terbuka, untuk grafik garis.
     val cpuSamples = remember { mutableStateListOf<Float>() }
     LaunchedEffect(live.cpuLoad.value) {
         live.cpuLoad.value?.let { value ->
@@ -211,135 +207,136 @@ private fun DashboardContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Panel CPU: judul + persen, grafik garis, bar blok per core.
         SectionCard(
             title = stringResource(R.string.gauge_cpu),
             onClick = { onOpen("hardware/cpu") },
             enterDelayMillis = 0,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
+            trailing = {
                 Text(
-                    text = live.cpuLoad.value?.let {
-                        stringResource(R.string.dashboard_cpu_load, it.toInt())
-                    } ?: statusText(live.cpuLoad.status),
-                    style = MaterialTheme.typography.titleSmall,
+                    text = animatedPercent(live.cpuLoad.value),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = MaterialTheme.colorScheme.primary,
                 )
-                BigValue(text = animatedPercent(live.cpuLoad.value))
-            }
-            if (cores.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cores.chunked(2).forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            row.forEach { core ->
-                                Text(
-                                    text = core.currentFreqKHz.value?.let { khz ->
-                                        stringResource(R.string.cpu_freq_mhz, (khz / 1000).toInt())
-                                    } ?: "—",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (row.size == 1) {
-                                Box(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
+            },
+        ) {
+            state.identity.soc.value?.let { soc ->
+                Text(
+                    text = soc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (cpuSamples.size >= 2) {
                 AreaChart(samples = cpuSamples)
             }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionCard(
-                title = stringResource(R.string.gauge_battery),
-                modifier = Modifier.weight(1.25f),
-                onClick = { onOpen("hardware/battery") },
-                enterDelayMillis = 60,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    BigValue(text = animatedPercent(live.batteryLevel.value))
-                    Text(
-                        text = live.batteryTemperatureC.value?.let {
-                            stringResource(R.string.gauge_temperature_value, it)
-                        } ?: "—",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+            if (cores.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    cores.forEachIndexed { index, core ->
+                        val freq = core.currentFreqKHz.value
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "core$index",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = freq?.let { khz ->
+                                    stringResource(R.string.cpu_freq_mhz, (khz / 1000).toInt())
+                                } ?: "—",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFeatureSettings = "tnum",
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            BlockBar(percent = core.load.value, blocks = 10)
+                        }
+                    }
                 }
             }
-            SectionCard(
-                title = stringResource(R.string.hardware_thermal_title),
-                modifier = Modifier.weight(0.85f),
-                onClick = { onOpen("hardware/thermal") },
-                enterDelayMillis = 110,
-            ) {
-                LabelValue(
-                    label = stringResource(R.string.health_thermal),
-                    value = live.thermalStatus.value?.let { thermalLabel(it) },
-                )
-            }
+            Text(
+                text = "└─ " + stringResource(R.string.health_thermal) + ": " +
+                    (live.thermalStatus.value?.let { thermalLabel(it) } ?: "—"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Panel baterai lebar penuh: angka besar + bar blok.
+        SectionCard(
+            title = stringResource(R.string.gauge_battery),
+            onClick = { onOpen("hardware/battery") },
+            enterDelayMillis = 60,
+        ) {
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                BigValue(text = animatedPercent(live.batteryLevel.value))
+                Text(
+                    text = live.batteryTemperatureC.value?.let {
+                        stringResource(R.string.gauge_temperature_value, it)
+                    } ?: "—",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            BlockBar(percent = live.batteryLevel.value)
+        }
+
+        // RAM dan penyimpanan berdampingan.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionCard(
                 title = stringResource(R.string.gauge_memory),
                 modifier = Modifier.weight(1f),
                 onClick = { onOpen("hardware/memory") },
-                enterDelayMillis = 160,
+                enterDelayMillis = 110,
             ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PercentRing(percent = live.memoryUsed.value)
-                }
+                BigValue(text = animatedPercent(live.memoryUsed.value))
+                BlockBar(percent = live.memoryUsed.value, blocks = 10)
             }
             SectionCard(
                 title = stringResource(R.string.hardware_storage_title),
                 modifier = Modifier.weight(1f),
                 onClick = { onOpen("hardware/storage") },
-                enterDelayMillis = 210,
+                enterDelayMillis = 160,
             ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PercentRing(percent = live.storageUsed.value)
-                }
+                BigValue(text = animatedPercent(live.storageUsed.value))
+                BlockBar(percent = live.storageUsed.value, blocks = 10)
             }
         }
 
+        IdentityCard(identity = state.identity)
+
+        val health = remember(live) { HealthSummary.from(live) }
+        HealthCard(health = health)
+
+        Text(
+            text = "$ ls pintasan/",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
         val shortcuts = listOf(
-            Triple(Icons.Filled.Build, R.string.tab_tools, "tools"),
-            Triple(Icons.Filled.PlayArrow, R.string.tab_benchmark, "benchmark"),
             Triple(Icons.Filled.Info, R.string.tab_hardware, "hardware"),
             Triple(Icons.Filled.Favorite, R.string.battery_title, "hardware/battery"),
             Triple(Icons.Filled.Star, R.string.sensors_title, "hardware/sensors"),
+            Triple(Icons.Filled.Build, R.string.tab_tools, "tools"),
+            Triple(Icons.Filled.PlayArrow, R.string.tab_benchmark, "benchmark"),
             Triple(Icons.Filled.Settings, R.string.tab_settings, "settings"),
         )
         shortcuts.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (icon, labelRes, route) ->
                     ShortcutTile(
                         icon = icon,
@@ -350,11 +347,6 @@ private fun DashboardContent(
                 }
             }
         }
-
-        val health = remember(live) { HealthSummary.from(live) }
-        HealthCard(health = health)
-
-        IdentityCard(identity = state.identity)
     }
 }
 
@@ -385,75 +377,37 @@ private fun IdentityCard(
         }
     }
 
-    SectionCard(title = null, modifier = modifier, enterDelayMillis = 260) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            identity.manufacturer.value?.let { manufacturer ->
-                Box(
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = manufacturer.uppercase(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        maxLines = 1,
-                    )
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = listOfNotNull(
-                        identity.manufacturer.value,
-                        identity.model.value,
-                    ).joinToString(" ").ifBlank { statusText(identity.model.status) },
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                identity.soc.value?.let { soc ->
-                    Text(
-                        text = soc,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                identity.androidVersion.value?.let { version ->
-                    Text(
-                        text = "Android $version",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                identity.securityPatch.value?.let { patch ->
-                    Text(
-                        text = stringResource(R.string.label_security_patch) + " $patch",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+    SectionCard(
+        title = stringResource(R.string.tab_hardware),
+        modifier = modifier,
+        enterDelayMillis = 210,
+    ) {
+        IdentityRow(
+            label = "model",
+            value = listOfNotNull(
+                identity.manufacturer.value,
+                identity.model.value,
+            ).joinToString(" ").ifBlank { null },
+        )
+        IdentityRow(
+            label = "android",
+            value = identity.androidVersion.value?.let { version -> "Android $version" },
+        )
+        IdentityRow(label = "soc", value = identity.soc.value)
+        IdentityRow(
+            label = stringResource(R.string.label_security_patch).lowercase(),
+            value = identity.securityPatch.value,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                identity.androidVersion.value?.let { version ->
-                    SpecChip(label = "Android $version")
-                }
-                identity.soc.value?.let { soc ->
-                    SpecChip(label = soc)
-                }
-            }
+            Text(
+                text = "└─",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
             TextButton(
                 onClick = {
                     val summary = listOfNotNull(
@@ -479,6 +433,31 @@ private fun IdentityCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun IdentityRow(label: String, value: String?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.35f),
+        )
+        Text(
+            text = value ?: "—",
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (value == null) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            modifier = Modifier.weight(0.65f),
+        )
     }
 }
 

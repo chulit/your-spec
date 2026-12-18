@@ -4,20 +4,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.domain.model.HealthArea
 import dev.kholid.deviceinfo.domain.model.HealthComponent
 import dev.kholid.deviceinfo.domain.model.HealthSummary
-import dev.kholid.deviceinfo.ui.components.MetricRing
+import dev.kholid.deviceinfo.ui.components.BigValue
+import dev.kholid.deviceinfo.ui.components.BlockBar
 import dev.kholid.deviceinfo.ui.components.SectionCard
 import dev.kholid.deviceinfo.ui.components.statusText
 
@@ -30,47 +29,19 @@ fun HealthCard(
         title = stringResource(R.string.health_title),
         modifier = modifier,
     ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                OverallRing(score = health.overall.value)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    health.components.forEach { HealthRow(it) }
-                }
-            }
-    }
-}
-
-@Composable
-private fun OverallRing(score: Int?) {
-    val ringColor = when {
-        score == null -> MaterialTheme.colorScheme.outlineVariant
-        score < 50 -> MaterialTheme.colorScheme.error
-        score < 75 -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.primary
-    }
-    MetricRing(
-        progress = score?.div(100f),
-        size = 112.dp,
-        strokeWidth = 11.dp,
-        ringColor = ringColor,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = score?.toString() ?: "—",
-                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BigValue(text = health.overall.value?.toString() ?: "—")
             Text(
                 text = stringResource(R.string.health_overall),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            health.components.forEach { HealthRow(it) }
         }
     }
 }
@@ -80,6 +51,7 @@ private fun HealthRow(component: HealthComponent) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = stringResource(component.area.labelRes()),
@@ -87,11 +59,23 @@ private fun HealthRow(component: HealthComponent) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            text = component.score.value?.toString() ?: statusText(component.score.status),
-            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        val score = component.score.value
+        if (score != null) {
+            BlockBar(percent = score.toFloat(), blocks = 10, showPercent = false)
+            Text(
+                text = score.toString(),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        } else {
+            Text(
+                text = statusText(component.score.status),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

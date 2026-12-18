@@ -12,15 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,10 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -124,40 +119,22 @@ fun MainScreen(
                 if (currentRoute == TopLevelDestination.DASHBOARD.route) Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Text(
+                        text = "user@android:~$ yourspec --live",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primary,
-                                        MaterialTheme.colorScheme.tertiary,
-                                    ),
-                                ),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp),
+                            .padding(start = 4.dp)
+                            .size(width = 8.dp, height = 16.dp)
+                            .background(MaterialTheme.colorScheme.primary),
                     )
+                    Box(modifier = Modifier.weight(1f))
                     IconButton(
                         onClick = {
                             navController.navigate(TopLevelDestination.SETTINGS.route) {
@@ -180,8 +157,8 @@ fun MainScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     tabs.forEach { tab ->
                         val selected = tab.route == selectedTabRoute
@@ -189,14 +166,14 @@ fun MainScreen(
                             targetValue = if (selected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
+                                Color.Transparent
                             },
                             animationSpec = spring(stiffness = 300f),
                             label = "tabPill",
                         )
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(2.dp))
                                 .background(pillColor)
                                 .border(
                                     1.dp,
@@ -205,7 +182,7 @@ fun MainScreen(
                                     } else {
                                         MaterialTheme.colorScheme.outlineVariant
                                     },
-                                    RoundedCornerShape(50),
+                                    RoundedCornerShape(2.dp),
                                 )
                                 .clickable {
                                     navController.navigate(tab.route) {
@@ -216,15 +193,15 @@ fun MainScreen(
                                         restoreState = true
                                     }
                                 }
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                         ) {
                             Text(
-                                text = stringResource(tab.labelRes),
-                                style = MaterialTheme.typography.labelLarge,
+                                text = if (selected) "[" + stringResource(tab.labelRes) + "]" else stringResource(tab.labelRes),
+                                style = MaterialTheme.typography.labelMedium,
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.onPrimary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                    MaterialTheme.colorScheme.secondary
                                 },
                                 maxLines = 1,
                                 softWrap = false,
@@ -236,17 +213,10 @@ fun MainScreen(
             }
         },
     ) { innerPadding ->
-        val glow = MaterialTheme.colorScheme.primary
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(glow.copy(alpha = 0.14f), Color.Transparent),
-                        radius = 900f,
-                    ),
-                ),
+                .padding(innerPadding),
         ) {
         NavHost(
             navController = navController,
