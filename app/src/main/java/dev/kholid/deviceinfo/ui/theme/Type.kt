@@ -8,37 +8,60 @@ import androidx.compose.ui.unit.sp
 
 private val base = Typography()
 
+// Terminal Pro: monospace di mana-mana, tanpa kecuali.
 val AppTypography = Typography(
     displayLarge = base.displayLarge.copy(
-        fontWeight = FontWeight.Bold,
-        letterSpacing = (-1.5).sp,
-    ),
-    displayMedium = base.displayMedium.copy(
+        fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-1).sp,
     ),
-    headlineLarge = base.headlineLarge.copy(
+    displayMedium = base.displayMedium.copy(
+        fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
-        letterSpacing = (-0.8).sp,
+        letterSpacing = (-1).sp,
+    ),
+    displaySmall = base.displaySmall.copy(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+    ),
+    headlineLarge = base.headlineLarge.copy(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
     ),
     headlineMedium = base.headlineMedium.copy(
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.5).sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
     ),
     headlineSmall = base.headlineSmall.copy(
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.4).sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
     ),
     titleLarge = base.titleLarge.copy(
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = (-0.3).sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
     ),
-    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-    labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+    titleMedium = base.titleMedium.copy(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+    ),
+    titleSmall = base.titleSmall.copy(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+    ),
+    bodyLarge = base.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+    bodyMedium = base.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+    bodySmall = base.bodySmall.copy(fontFamily = FontFamily.Monospace),
+    labelLarge = base.labelLarge.copy(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+    ),
+    labelMedium = base.labelMedium.copy(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+    ),
     labelSmall = base.labelSmall.copy(
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.8.sp,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
     ),
 )
 
