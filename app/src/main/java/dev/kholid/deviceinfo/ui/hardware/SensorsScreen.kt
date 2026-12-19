@@ -71,6 +71,7 @@ fun SensorsScreen(
         title = stringResource(R.string.sensors_title),
         onBack = onBack,
         modifier = modifier,
+        showBack = false,
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (state) {

@@ -80,6 +80,7 @@ fun ConnectivityScreen(
         title = stringResource(R.string.connectivity_title),
         onBack = onBack,
         modifier = modifier,
+        showBack = false,
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (state) {

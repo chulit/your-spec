@@ -55,6 +55,7 @@ fun CameraScreen(
         title = stringResource(R.string.camera_title),
         onBack = onBack,
         modifier = modifier,
+        showBack = false,
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
         when (state) {
