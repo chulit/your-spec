@@ -79,7 +79,13 @@ fun DashboardRoute(
 ) {
     val viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.factory(repository))
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val cpuDetail by repository.cpuDetail().collectAsStateWithLifecycle(initialValue = null)
+    // Flow harus di-remember: cpuDetail() membuat Flow baru tiap panggilan,
+    // dan collectAsStateWithLifecycle me-restart koleksi bila instance Flow
+    // berubah. Tanpa remember, tiap recomposition (tiap detik) koleksi
+    // mulai dari nol dan emisi pertamanya tidak pernah sampai — panel CPU
+    // kosong permanen.
+    val cpuDetailFlow = remember(repository) { repository.cpuDetail() }
+    val cpuDetail by cpuDetailFlow.collectAsStateWithLifecycle(initialValue = null)
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -237,7 +243,7 @@ private fun DashboardContent(
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "load: ",
+                        text = if (live.cpuLoadEstimated) "load~: " else "load: ",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = FontFamily.Monospace,
                         ),
@@ -262,13 +268,15 @@ private fun DashboardContent(
                 )
             }
             Box(modifier = Modifier.fillMaxWidth()) {
-                CpuLoadChart(
-                    samples = cpuSamples,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(150.dp),
-                )
+                if (cpuSamples.size >= 2) {
+                    CpuLoadChart(
+                        samples = cpuSamples,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(150.dp),
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -277,8 +285,8 @@ private fun DashboardContent(
                 ) {
                     if (cores.isEmpty()) {
                         Text(
-                            text = "—",
-                            style = MaterialTheme.typography.headlineSmall.copy(
+                            text = "frekuensi core tidak terbaca",
+                            style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = FontFamily.Monospace,
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -20,6 +20,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.HardwarePropertiesManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -90,6 +91,7 @@ import dev.kholid.deviceinfo.data.system.categorizePermission
 import dev.kholid.deviceinfo.data.system.computeTotalBenchmarkScore
 import dev.kholid.deviceinfo.data.system.constellationName
 import dev.kholid.deviceinfo.data.system.cpuLoad
+import dev.kholid.deviceinfo.data.system.estimateLoadFromFreq
 import dev.kholid.deviceinfo.data.system.frequencyToBand
 import dev.kholid.deviceinfo.data.system.frequencyToChannel
 import dev.kholid.deviceinfo.data.system.isThermalWarningActive
@@ -233,19 +235,36 @@ class AndroidDeviceRepository(
 
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         var previous = cpuTimesReader()
+        var previousUsages = cpuUsages()
         var nextSampleAt = elapsedRealtime()
         while (currentCoroutineContext().isActive) {
             nextSampleAt += sampleIntervalMillis
             delay((nextSampleAt - elapsedRealtime()).coerceAtLeast(0L))
             val current = cpuTimesReader()
-            emit(snapshot(previous, current))
+            val usages = cpuUsages()
+            emit(snapshot(previous, current, previousUsages, usages))
             previous = current
+            previousUsages = usages
         }
     }.flowOn(ioDispatcher)
+
+    /**
+     * Beban per core dari HardwarePropertiesManager. Di kebanyakan perangkat
+     * butuh izin istimewa dan melempar SecurityException; di sebagian OEM
+     * terbaca. Selalu dibungkus runCatching.
+     */
+    private fun cpuUsages(): List<Pair<Long, Long>> = runCatching {
+        val manager = context.getSystemService(HardwarePropertiesManager::class.java)
+            ?: return emptyList()
+        manager.cpuUsages.orEmpty().map { it.active to it.total }
+    }.getOrDefault(emptyList())
 
     override fun cpuDetail(): Flow<CpuDetail> = flow {
         val info = cpuInfoReader()?.let(::parseProcCpuInfo)
         var previous = coreTimesReader()
+        // Emisi langsung agar grid frekuensi tampil seketika; beban per
+        // core menyusul pada sampel berikutnya (butuh delta interval).
+        emit(cpuSnapshot(info = info, policies = readPolicies(), previous = previous, current = previous))
         var nextSampleAt = elapsedRealtime()
         while (currentCoroutineContext().isActive) {
             // Delay first, then sample: the load is a delta over the interval,
@@ -1144,6 +1163,7 @@ class AndroidDeviceRepository(
         val coreCount = listOfNotNull(
             info?.coreCount,
             effectivePolicies.maxOfOrNull { it.coreIds.maxOrNull() ?: -1 }?.plus(1),
+            Runtime.getRuntime().availableProcessors().takeIf { it > 0 },
         ).maxOrNull() ?: 0
 
         val clusters = effectivePolicies.map { policy ->
@@ -1171,7 +1191,10 @@ class AndroidDeviceRepository(
                 currentFreqKHz = (coreCurrent ?: policy?.currentFreqKHz).toMetric(),
                 minFreqKHz = (coreMin ?: policy?.minFreqKHz).toMetric(),
                 maxFreqKHz = (coreMax ?: policy?.maxFreqKHz).toMetric(),
-                load = coreLoad(previous[id], current[id]),
+                load = coreLoad(previous[id], current[id]).takeIf { it.value != null }
+                    ?: policy?.let { estimateLoadFromFreq(listOf(it)) }
+                        ?.let { Metric.available(it) }
+                    ?: Metric.missing(),
             )
         }
 
@@ -1201,6 +1224,24 @@ class AndroidDeviceRepository(
         }.toMap()
     }
 
+    private fun usagesLoad(
+        previous: List<Pair<Long, Long>>,
+        current: List<Pair<Long, Long>>,
+    ): Float? {
+        if (previous.isEmpty() || previous.size != current.size) return null
+        var activeDelta = 0L
+        var totalDelta = 0L
+        current.forEachIndexed { index, (active, total) ->
+            val (prevActive, prevTotal) = previous[index]
+            if (total > prevTotal) {
+                activeDelta += (active - prevActive).coerceAtLeast(0L)
+                totalDelta += total - prevTotal
+            }
+        }
+        if (totalDelta <= 0L) return null
+        return (activeDelta.toFloat() / totalDelta).coerceIn(0f, 1f)
+    }
+
     private fun coreLoad(previous: CpuTimes?, current: CpuTimes?): Metric<Float> {
         if (previous == null || current == null) return Metric.missing()
         return cpuLoad(previous, current)?.let { Metric.available(it) } ?: Metric.missing()
@@ -1209,24 +1250,48 @@ class AndroidDeviceRepository(
     private fun coreFreq(coreId: Int): Triple<Long?, Long?, Long?>? = runCatching {
         val dir = File(cpuSysfs, "cpu$coreId/cpufreq")
         Triple(
-            parseFrequencyKHz(readText(File(dir, "scaling_cur_freq"))),
-            parseFrequencyKHz(readText(File(dir, "cpuinfo_min_freq"))),
-            parseFrequencyKHz(readText(File(dir, "cpuinfo_max_freq"))),
+            parseFrequencyKHz(
+                readText(File(dir, "scaling_cur_freq"))
+                    ?: readText(File(dir, "cpuinfo_cur_freq")),
+            ),
+            parseFrequencyKHz(
+                readText(File(dir, "cpuinfo_min_freq"))
+                    ?: readText(File(dir, "scaling_min_freq")),
+            ),
+            parseFrequencyKHz(
+                readText(File(dir, "cpuinfo_max_freq"))
+                    ?: readText(File(dir, "scaling_max_freq")),
+            ),
         )
     }.getOrNull()
 
     private fun readPolicies(): List<CpuPolicyReading> = runCatching {
-        val dirs = File(cpuSysfs, "cpufreq")
+        val listed = File(cpuSysfs, "cpufreq")
             .listFiles { file -> file.isDirectory && file.name.startsWith("policy") }
             .orEmpty()
             .sortedBy { it.name }
+        // Listing direktori cpufreq bisa ditolak walau file di dalamnya
+        // terbaca langsung; probe policy0..policy15 sebagai fallback.
+        val dirs = listed.ifEmpty {
+            (0..15).map { File(cpuSysfs, "cpufreq/policy$it") }
+                .filter { readText(File(it, "related_cpus")) != null }
+        }
         dirs.map { dir ->
             CpuPolicyReading(
                 coreIds = parseRelatedCpus(readText(File(dir, "related_cpus"))),
                 governor = readText(File(dir, "scaling_governor")),
-                minFreqKHz = parseFrequencyKHz(readText(File(dir, "cpuinfo_min_freq"))),
-                maxFreqKHz = parseFrequencyKHz(readText(File(dir, "cpuinfo_max_freq"))),
-                currentFreqKHz = parseFrequencyKHz(readText(File(dir, "scaling_cur_freq"))),
+                minFreqKHz = parseFrequencyKHz(
+                    readText(File(dir, "cpuinfo_min_freq"))
+                        ?: readText(File(dir, "scaling_min_freq")),
+                ),
+                maxFreqKHz = parseFrequencyKHz(
+                    readText(File(dir, "cpuinfo_max_freq"))
+                        ?: readText(File(dir, "scaling_max_freq")),
+                ),
+                currentFreqKHz = parseFrequencyKHz(
+                    readText(File(dir, "scaling_cur_freq"))
+                        ?: readText(File(dir, "cpuinfo_cur_freq")),
+                ),
             )
         }.filter { it.coreIds.isNotEmpty() }
     }.getOrDefault(emptyList())
@@ -1268,14 +1333,31 @@ class AndroidDeviceRepository(
         }
     }
 
-    private fun snapshot(previous: CpuTimes?, current: CpuTimes?): LiveMetrics {
+    private fun snapshot(
+        previous: CpuTimes?,
+        current: CpuTimes?,
+        previousUsages: List<Pair<Long, Long>> = emptyList(),
+        usages: List<Pair<Long, Long>> = emptyList(),
+    ): LiveMetrics {
         val battery = readBattery()
+        // /proc/stat ditolak SELinux untuk aplikasi di Android modern,
+        // jadi beban asli sering null. Urutan fallback: delta
+        // HardwarePropertiesManager, lalu estimasi posisi frekuensi
+        // policy (ditandai cpuLoadEstimated agar label UI jujur).
+        val realLoad = if (previous != null && current != null) {
+            cpuLoad(previous, current)
+        } else {
+            null
+        } ?: usagesLoad(previousUsages, usages)
+        val estimatedLoad = if (realLoad == null) {
+            estimateLoadFromFreq(readPolicies())
+        } else {
+            null
+        }
         return LiveMetrics(
-            cpuLoad = if (previous != null && current != null) {
-                cpuLoad(previous, current)?.let { Metric.available(it) } ?: Metric.missing()
-            } else {
-                Metric.missing()
-            },
+            cpuLoad = (realLoad ?: estimatedLoad)?.let { Metric.available(it) }
+                ?: Metric.missing(),
+            cpuLoadEstimated = realLoad == null && estimatedLoad != null,
             memoryUsed = readMetric(::memoryUsedFraction),
             batteryLevel = battery.level,
             batteryTemperatureC = battery.temperatureC,
