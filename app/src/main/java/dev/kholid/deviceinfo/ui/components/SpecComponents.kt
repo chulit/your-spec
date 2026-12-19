@@ -462,6 +462,65 @@ fun AreaChart(
             color = lineColor,
             style = Stroke(width = 1.6f, cap = StrokeCap.Square),
         )
-        
+    }
+}
+
+/**
+ * Grafik area beban CPU untuk latar panel dashboard, meniru kartu CPU
+ * DevCheck: gelombang fosfor mengisi bagian bawah panel dan bergeser
+ * mengikuti sampel beban nyata. Skala vertikal menyesuaikan puncak
+ * sampel (minimum 30%) supaya gelombang tetap terbaca saat beban
+ * rendah. Kurang dari dua sampel berarti tidak ada yang digambar.
+ */
+@Composable
+fun CpuLoadChart(
+    samples: List<Float>,
+    modifier: Modifier = Modifier,
+) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    Canvas(modifier = modifier) {
+        if (samples.size < 2) return@Canvas
+        val peak = samples.maxOrNull() ?: 0f
+        val maxValue = (peak * 1.25f).coerceIn(30f, 100f)
+        val stepX = size.width / (samples.size - 1).coerceAtLeast(1)
+        val points = samples.mapIndexed { index, value ->
+            Offset(
+                x = index * stepX,
+                y = size.height -
+                    (value.coerceIn(0f, maxValue) / maxValue) * size.height,
+            )
+        }
+        // Kurva halus lewat titik tengah antar sampel.
+        val linePath = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            for (index in 1 until points.size) {
+                val previous = points[index - 1]
+                val current = points[index]
+                val midX = (previous.x + current.x) / 2f
+                val midY = (previous.y + current.y) / 2f
+                quadraticTo(previous.x, previous.y, midX, midY)
+            }
+            lineTo(points.last().x, points.last().y)
+        }
+        val fillPath = Path().apply {
+            addPath(linePath)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(
+            path = fillPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    lineColor.copy(alpha = 0.32f),
+                    lineColor.copy(alpha = 0.18f),
+                ),
+            ),
+        )
+        drawPath(
+            path = linePath,
+            color = lineColor.copy(alpha = 0.85f),
+            style = Stroke(width = 2f, cap = StrokeCap.Round),
+        )
     }
 }

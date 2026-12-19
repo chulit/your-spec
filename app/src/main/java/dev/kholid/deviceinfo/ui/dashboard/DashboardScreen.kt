@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -59,9 +61,9 @@ import dev.kholid.deviceinfo.domain.model.DeviceIdentity
 import dev.kholid.deviceinfo.domain.model.HealthSummary
 import dev.kholid.deviceinfo.domain.model.ThermalStatus
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
-import dev.kholid.deviceinfo.ui.components.AreaChart
 import dev.kholid.deviceinfo.ui.components.BigValue
 import dev.kholid.deviceinfo.ui.components.BlockBar
+import dev.kholid.deviceinfo.ui.components.CpuLoadChart
 import dev.kholid.deviceinfo.ui.components.SectionCard
 import dev.kholid.deviceinfo.ui.components.ShortcutTile
 import dev.kholid.deviceinfo.ui.components.statusText
@@ -225,20 +227,31 @@ private fun DashboardContent(
             .padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Panel CPU: judul + persen, grafik garis, bar blok per core.
+        // Panel CPU meniru kartu DevCheck: "CPU load: X%" di atas,
+        // grid 2 kolom frekuensi core besar di tengah, grafik area
+        // beban live bergelombang di latar bawah panel.
         SectionCard(
             title = stringResource(R.string.gauge_cpu),
             onClick = { onOpen("hardware/cpu") },
             enterDelayMillis = 0,
             trailing = {
-                Text(
-                    text = animatedPercent(live.cpuLoad.value),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "load: ",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = animatedPercent(live.cpuLoad.value),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             },
         ) {
             state.identity.soc.value?.let { soc ->
@@ -248,32 +261,60 @@ private fun DashboardContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (cpuSamples.size >= 2) {
-                AreaChart(samples = cpuSamples)
-            }
-            if (cores.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    cores.forEachIndexed { index, core ->
-                        val freq = core.currentFreqKHz.value
-                        Row(
+            Box(modifier = Modifier.fillMaxWidth()) {
+                CpuLoadChart(
+                    samples = cpuSamples,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(150.dp),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    if (cores.isEmpty()) {
+                        Text(
+                            text = "—",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = "core$index",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = freq?.let { khz ->
-                                    stringResource(R.string.cpu_freq_mhz, (khz / 1000).toInt())
-                                } ?: "—",
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            BlockBar(percent = core.load.value?.times(100f), blocks = 10)
+                        )
+                    } else {
+                        cores.chunked(2).forEach { rowCores ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                rowCores.forEach { core ->
+                                    val freq = core.currentFreqKHz.value
+                                    Text(
+                                        text = freq?.let { khz ->
+                                            stringResource(
+                                                R.string.cpu_freq_mhz,
+                                                (khz / 1000).toInt(),
+                                            )
+                                        } ?: "—",
+                                        style = MaterialTheme.typography.headlineSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        color = if (freq == null) {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (rowCores.size == 1) {
+                                    Box(modifier = Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
