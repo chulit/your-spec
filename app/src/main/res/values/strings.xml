@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">YourSpec</string>
+    <string name="widget_title">$ yourspec --widget</string>
+    <string name="widget_description">Ringkasan baterai, RAM, storage, dan suhu gaya Terminal Pro</string>
 
     <string name="tab_dashboard">Ringkasan</string>
     <string name="tab_hardware">Perangkat</string>
