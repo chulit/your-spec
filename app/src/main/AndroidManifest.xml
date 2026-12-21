@@ -55,13 +55,50 @@
 
         <receiver
             android:name=".widget.DeviceSummaryWidgetProvider"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_dashboard_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/device_summary_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BatteryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_battery_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/battery_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.StorageBarWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_storage_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/storage_bar_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.BatteryHistoryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_history_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/battery_history_widget_info" />
         </receiver>
 
         <provider

@@ -57,6 +57,9 @@ class SqliteBatterySampleStore(context: Context) : BatterySampleStore {
         revision.value += 1
     }
 
+    /** Baca sinkron untuk widget (tanpa Flow). */
+    fun querySinceSync(sinceMs: Long): List<BatterySample> = querySince(sinceMs)
+
     private fun querySince(sinceMs: Long): List<BatterySample> {
         val result = mutableListOf<BatterySample>()
         helper.readableDatabase.query(

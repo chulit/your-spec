@@ -3,6 +3,14 @@
     <string name="app_name">YourSpec</string>
     <string name="widget_title">$ yourspec --widget</string>
     <string name="widget_description">Ringkasan baterai, RAM, storage, dan suhu gaya Terminal Pro</string>
+    <string name="widget_dashboard_label">YourSpec Dashboard</string>
+    <string name="widget_dashboard_description">Jam, perangkat, RAM, storage, baterai, suhu, dan data sejak boot</string>
+    <string name="widget_battery_label">YourSpec Baterai</string>
+    <string name="widget_battery_description">Persen baterai besar dan estimasi sisa waktu</string>
+    <string name="widget_storage_label">YourSpec Storage</string>
+    <string name="widget_storage_description">Bar pemakaian storage memanjang</string>
+    <string name="widget_history_label">YourSpec Histori Baterai</string>
+    <string name="widget_history_description">Grafik histori baterai 24 jam</string>
 
     <string name="tab_dashboard">Ringkasan</string>
     <string name="tab_hardware">Perangkat</string>
