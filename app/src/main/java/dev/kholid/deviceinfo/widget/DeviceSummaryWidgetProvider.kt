@@ -9,6 +9,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.StatFs
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.widget.RemoteViews
 import dev.kholid.deviceinfo.MainActivity
 import dev.kholid.deviceinfo.R
@@ -36,6 +39,27 @@ fun formatWidgetSummary(metrics: LiveMetrics): WidgetDisplayModel {
     )
 }
 
+// Baris widget gaya Terminal Pro: label hijau redup, nilai terang.
+// Teks model berbentuk "Label: nilai"; tanpa pemisah, seluruhnya terang.
+private fun terminalLine(text: String): CharSequence {
+    val separator = text.indexOf(": ")
+    if (separator < 0) return text
+    return SpannableString(text).apply {
+        setSpan(
+            ForegroundColorSpan(0xFF86C79A.toInt()),
+            0,
+            separator + 1,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        setSpan(
+            ForegroundColorSpan(0xFFE7F9EC.toInt()),
+            separator + 2,
+            text.length,
+            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+    }
+}
+
 class DeviceSummaryWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(
         context: Context,
@@ -52,10 +76,10 @@ class DeviceSummaryWidgetProvider : AppWidgetProvider() {
         )
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.widget_device_summary).apply {
-                setTextViewText(R.id.widget_battery, model.batteryText)
-                setTextViewText(R.id.widget_ram, model.ramText)
-                setTextViewText(R.id.widget_storage, model.storageText)
-                setTextViewText(R.id.widget_temp, model.tempText)
+                setTextViewText(R.id.widget_battery, terminalLine(model.batteryText))
+                setTextViewText(R.id.widget_ram, terminalLine(model.ramText))
+                setTextViewText(R.id.widget_storage, terminalLine(model.storageText))
+                setTextViewText(R.id.widget_temp, terminalLine(model.tempText))
                 setOnClickPendingIntent(R.id.widget_root, pendingIntent)
             }
             appWidgetManager.updateAppWidget(widgetId, views)
