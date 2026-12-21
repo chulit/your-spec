@@ -12,51 +12,85 @@ import android.os.StatFs
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.view.View
 import android.widget.RemoteViews
 import dev.kholid.deviceinfo.MainActivity
 import dev.kholid.deviceinfo.R
+import dev.kholid.deviceinfo.data.system.CpuPolicyReading
+import dev.kholid.deviceinfo.data.system.estimateLoadFromFreq
+import dev.kholid.deviceinfo.data.system.parseFrequencyKHz
+import dev.kholid.deviceinfo.data.system.parseRelatedCpus
 import dev.kholid.deviceinfo.domain.model.LiveMetrics
 import dev.kholid.deviceinfo.domain.model.Metric
+import java.io.File
 import java.util.Locale
 
 data class WidgetDisplayModel(
-    val batteryText: String,
-    val ramText: String,
-    val storageText: String,
-    val tempText: String,
+    val batteryValue: String,
+    val batteryBar: String,
+    val ramValue: String,
+    val ramBar: String,
+    val storageValue: String,
+    val storageBar: String,
+    val cpuValue: String,
+    val cpuBar: String,
+    val cpuAvailable: Boolean,
+    val tempValue: String,
 )
 
+/**
+ * Bar blok terminal ▓░ dari fraksi 0..1, sama seperti BlockBar di aplikasi:
+ * jumlah terisi dipotong (truncation), bukan dibulatkan. Nilai kosong
+ * menghasilkan bar kosong penuh.
+ */
+fun widgetBlockBar(fraction: Float?, blocks: Int = 20): String {
+    val filled = ((fraction ?: 0f).coerceIn(0f, 1f) * blocks).toInt().coerceIn(0, blocks)
+    return "▓".repeat(filled) + "░".repeat(blocks - filled)
+}
+
+private fun percentText(fraction: Float?): String =
+    fraction?.let { "${(it.coerceIn(0f, 1f) * 100).toInt()}%" } ?: "—"
+
 fun formatWidgetSummary(metrics: LiveMetrics): WidgetDisplayModel {
-    val bat = metrics.batteryLevel.value?.let { "${(it * 100).toInt()}%" } ?: "—"
-    val ram = metrics.memoryUsed.value?.let { "${(it * 100).toInt()}%" } ?: "—"
-    val storage = metrics.storageUsed.value?.let { "${(it * 100).toInt()}%" } ?: "—"
-    val temp = metrics.batteryTemperatureC.value?.let { String.format(Locale.US, "%.1f °C", it) } ?: "—"
+    val battery = metrics.batteryLevel.value
+    val ram = metrics.memoryUsed.value
+    val storage = metrics.storageUsed.value
+    val cpu = metrics.cpuLoad.value
     return WidgetDisplayModel(
-        batteryText = "Baterai: $bat",
-        ramText = "RAM: $ram",
-        storageText = "Storage: $storage",
-        tempText = "Suhu: $temp",
+        batteryValue = percentText(battery),
+        batteryBar = widgetBlockBar(battery),
+        ramValue = percentText(ram),
+        ramBar = widgetBlockBar(ram),
+        storageValue = percentText(storage),
+        storageBar = widgetBlockBar(storage),
+        cpuValue = percentText(cpu),
+        cpuBar = widgetBlockBar(cpu),
+        cpuAvailable = cpu != null,
+        tempValue = metrics.batteryTemperatureC.value
+            ?.let { String.format(Locale.US, "%.1f °C", it) } ?: "—",
     )
 }
 
-// Baris widget gaya Terminal Pro: label hijau redup, nilai terang.
-// Teks model berbentuk "Label: nilai"; tanpa pemisah, seluruhnya terang.
-private fun terminalLine(text: String): CharSequence {
-    val separator = text.indexOf(": ")
-    if (separator < 0) return text
-    return SpannableString(text).apply {
-        setSpan(
-            ForegroundColorSpan(0xFF86C79A.toInt()),
-            0,
-            separator + 1,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-        )
-        setSpan(
-            ForegroundColorSpan(0xFFE7F9EC.toInt()),
-            separator + 2,
-            text.length,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-        )
+// Bar blok gaya Terminal Pro: bagian terisi hijau fosfor, sisanya hijau tua.
+private fun terminalBar(bar: String): CharSequence {
+    val emptyStart = bar.indexOf('░').takeIf { it >= 0 } ?: bar.length
+    return SpannableString(bar).apply {
+        if (emptyStart > 0) {
+            setSpan(
+                ForegroundColorSpan(0xFF4ADE80.toInt()),
+                0,
+                emptyStart,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        if (emptyStart < bar.length) {
+            setSpan(
+                ForegroundColorSpan(0xFF14532D.toInt()),
+                emptyStart,
+                bar.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
     }
 }
 
@@ -76,10 +110,21 @@ class DeviceSummaryWidgetProvider : AppWidgetProvider() {
         )
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.widget_device_summary).apply {
-                setTextViewText(R.id.widget_battery, terminalLine(model.batteryText))
-                setTextViewText(R.id.widget_ram, terminalLine(model.ramText))
-                setTextViewText(R.id.widget_storage, terminalLine(model.storageText))
-                setTextViewText(R.id.widget_temp, terminalLine(model.tempText))
+                setTextViewText(R.id.widget_battery_value, model.batteryValue)
+                setTextViewText(R.id.widget_battery_bar, terminalBar(model.batteryBar))
+                setTextViewText(R.id.widget_ram_value, model.ramValue)
+                setTextViewText(R.id.widget_ram_bar, terminalBar(model.ramBar))
+                setTextViewText(R.id.widget_storage_value, model.storageValue)
+                setTextViewText(R.id.widget_storage_bar, terminalBar(model.storageBar))
+                // CPU hanya tampil bila estimasi frekuensinya terbaca;
+                // section lain ber-weight jadi ruangnya tetap terisi.
+                setViewVisibility(
+                    R.id.widget_cpu_section,
+                    if (model.cpuAvailable) View.VISIBLE else View.GONE,
+                )
+                setTextViewText(R.id.widget_cpu_value, model.cpuValue)
+                setTextViewText(R.id.widget_cpu_bar, terminalBar(model.cpuBar))
+                setTextViewText(R.id.widget_temp_value, model.tempValue)
                 setOnClickPendingIntent(R.id.widget_root, pendingIntent)
             }
             appWidgetManager.updateAppWidget(widgetId, views)
@@ -115,8 +160,14 @@ class DeviceSummaryWidgetProvider : AppWidgetProvider() {
             }
         }.getOrNull()
 
+        // Beban CPU asli butuh dua sampel /proc/stat yang ditolak SELinux;
+        // jalur murah yang sudah dipakai dashboard adalah estimasi posisi
+        // frekuensi policy. Label widget "CPU~" menandainya estimasi.
+        val cpuEstimate = estimateLoadFromFreq(readPolicies())
+
         return LiveMetrics(
-            cpuLoad = Metric.missing(),
+            cpuLoad = cpuEstimate?.let { Metric.available(it) } ?: Metric.missing(),
+            cpuLoadEstimated = cpuEstimate != null,
             memoryUsed = ramFrac?.let { Metric.available(it) } ?: Metric.missing(),
             batteryLevel = level?.let { Metric.available(it) } ?: Metric.missing(),
             batteryTemperatureC = tempC?.let { Metric.available(it) } ?: Metric.missing(),
@@ -124,4 +175,40 @@ class DeviceSummaryWidgetProvider : AppWidgetProvider() {
             thermalStatus = Metric.missing(),
         )
     }
+
+    // Pembacaan policy cpufreq ringan, meniru jalur repository: listing
+    // direktori bisa ditolak walau file di dalamnya terbaca langsung.
+    private fun readPolicies(): List<CpuPolicyReading> = runCatching {
+        val cpufreq = File("/sys/devices/system/cpu/cpufreq")
+        val listed = cpufreq
+            .listFiles { file -> file.isDirectory && file.name.startsWith("policy") }
+            .orEmpty()
+            .sortedBy { it.name }
+        val dirs = listed.ifEmpty {
+            (0..15).map { File(cpufreq, "policy$it") }
+                .filter { readText(File(it, "related_cpus")) != null }
+        }
+        dirs.map { dir ->
+            CpuPolicyReading(
+                coreIds = parseRelatedCpus(readText(File(dir, "related_cpus"))),
+                governor = null,
+                minFreqKHz = parseFrequencyKHz(
+                    readText(File(dir, "cpuinfo_min_freq"))
+                        ?: readText(File(dir, "scaling_min_freq")),
+                ),
+                maxFreqKHz = parseFrequencyKHz(
+                    readText(File(dir, "cpuinfo_max_freq"))
+                        ?: readText(File(dir, "scaling_max_freq")),
+                ),
+                currentFreqKHz = parseFrequencyKHz(
+                    readText(File(dir, "scaling_cur_freq"))
+                        ?: readText(File(dir, "cpuinfo_cur_freq")),
+                ),
+            )
+        }.filter { it.coreIds.isNotEmpty() }
+    }.getOrDefault(emptyList())
+
+    private fun readText(file: File): String? = runCatching {
+        file.takeIf { it.isFile && it.canRead() }?.readText()?.trim()
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
 }
