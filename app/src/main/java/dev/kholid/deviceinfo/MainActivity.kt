@@ -11,8 +11,17 @@ import dev.kholid.deviceinfo.data.local.AppSettings
 import dev.kholid.deviceinfo.data.local.ThemeMode
 import dev.kholid.deviceinfo.ui.MainScreen
 import dev.kholid.deviceinfo.ui.theme.DeviceInfoTheme
+import dev.kholid.deviceinfo.widget.WidgetSync
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // Membuka app menyegarkan widget; ensureScheduled juga memasang
+        // jadwal periodik untuk widget yang sudah terpasang sebelum update.
+        WidgetSync.updateAll(this)
+        WidgetSync.ensureScheduled(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)

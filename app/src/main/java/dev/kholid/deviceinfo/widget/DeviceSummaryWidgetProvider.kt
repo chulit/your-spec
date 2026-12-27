@@ -38,6 +38,14 @@ fun formatWidgetSummary(metrics: LiveMetrics): WidgetDisplayModel {
  * terpasang tidak putus).
  */
 class DeviceSummaryWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        WidgetSync.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        WidgetSync.cancelIfNone(context)
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
