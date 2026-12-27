@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.kholid.deviceinfo.R
 import dev.kholid.deviceinfo.data.fake.FakeDeviceRepository
+import dev.kholid.deviceinfo.data.local.SharedPrefsDashboardSnapshotCache
+import dev.kholid.deviceinfo.data.local.emptyDashboardSnapshot
 import dev.kholid.deviceinfo.domain.model.CpuCore
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.model.DeviceIdentity
@@ -77,7 +79,11 @@ fun DashboardRoute(
     modifier: Modifier = Modifier,
     onOpen: (String) -> Unit = {},
 ) {
-    val viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.factory(repository))
+    val context = LocalContext.current
+    val snapshotCache = remember(context) { SharedPrefsDashboardSnapshotCache(context) }
+    val viewModel: DashboardViewModel = viewModel(
+        factory = DashboardViewModel.factory(repository, snapshotCache),
+    )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Flow harus di-remember: cpuDetail() membuat Flow baru tiap panggilan,
     // dan collectAsStateWithLifecycle me-restart koleksi bila instance Flow
@@ -136,7 +142,13 @@ fun DashboardScreen(
         label = "dashboardState",
     ) { current ->
         when (current) {
-            DashboardUiState.Loading -> LoadingState()
+            DashboardUiState.Loading -> DashboardContent(
+                state = emptyDashboardSnapshot().let {
+                    DashboardUiState.Content(identity = it.identity, live = it.live)
+                },
+                cores = cores,
+                onOpen = onOpen,
+            )
             is DashboardUiState.Unavailable -> UnavailableState(
                 status = current.status,
                 onRetry = onRetry,
@@ -147,22 +159,6 @@ fun DashboardScreen(
                 onOpen = onOpen,
             )
         }
-    }
-}
-
-@Composable
-private fun LoadingState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-        Text(
-            text = stringResource(R.string.status_loading),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

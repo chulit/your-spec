@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.kholid.deviceinfo.data.local.DashboardSnapshot
+import dev.kholid.deviceinfo.data.local.DashboardSnapshotCache
+import dev.kholid.deviceinfo.data.local.emptyDashboardSnapshot
 import dev.kholid.deviceinfo.domain.model.DataStatus
 import dev.kholid.deviceinfo.domain.repository.DeviceRepository
 import kotlinx.coroutines.Job
@@ -17,9 +20,18 @@ import kotlinx.coroutines.launch
 
 class DashboardViewModel(
     private val repository: DeviceRepository,
+    private val snapshotCache: DashboardSnapshotCache? = null,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<DashboardUiState>(DashboardUiState.Loading)
+    // Tanpa layar loading: mulai dari snapshot cache terakhir, atau
+    // kerangka kosong ("—") bila belum pernah ada. Data segar
+    // menggantikannya begitu emisi pertama datang.
+    private val _uiState = MutableStateFlow<DashboardUiState>(
+        (snapshotCache?.load() ?: emptyDashboardSnapshot()).let {
+            DashboardUiState.Content(identity = it.identity, live = it.live)
+        },
+    )
+    private var lastSavedAt = 0L
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     private var loadJob: Job? = null
@@ -44,7 +56,6 @@ class DashboardViewModel(
     private fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            _uiState.value = DashboardUiState.Loading
             combine(
                 repository.deviceIdentity(),
                 repository.liveMetrics(),
@@ -58,6 +69,13 @@ class DashboardViewModel(
                     _uiState.value = if (identity.isEmpty) {
                         DashboardUiState.Unavailable(identity.status)
                     } else {
+                        val now = System.currentTimeMillis()
+                        if (now - lastSavedAt >= 5_000L) {
+                            lastSavedAt = now
+                            snapshotCache?.save(
+                                DashboardSnapshot(identity = identity, live = live),
+                            )
+                        }
                         DashboardUiState.Content(identity = identity, live = live)
                     }
                 }
@@ -65,8 +83,11 @@ class DashboardViewModel(
     }
 
     companion object {
-        fun factory(repository: DeviceRepository): ViewModelProvider.Factory = viewModelFactory {
-            initializer { DashboardViewModel(repository) }
+        fun factory(
+            repository: DeviceRepository,
+            snapshotCache: DashboardSnapshotCache? = null,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { DashboardViewModel(repository, snapshotCache) }
         }
     }
 }

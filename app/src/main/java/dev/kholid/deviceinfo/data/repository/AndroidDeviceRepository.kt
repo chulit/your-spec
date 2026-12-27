@@ -237,6 +237,11 @@ class AndroidDeviceRepository(
     override fun liveMetrics(): Flow<LiveMetrics> = flow {
         var previous = cpuTimesReader()
         var previousUsages = cpuUsages()
+        // Emisi langsung: baterai/RAM/storage/suhu terbaca seketika,
+        // beban CPU memakai estimasi frekuensi pada snapshot pertama
+        // dan delta asli menyusul sampel berikutnya. Tanpa ini
+        // dashboard menunggu satu interval penuh sebelum menggambar.
+        emit(snapshot(previous, previous, previousUsages, previousUsages))
         var nextSampleAt = elapsedRealtime()
         while (currentCoroutineContext().isActive) {
             nextSampleAt += sampleIntervalMillis
