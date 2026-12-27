@@ -37,4 +37,14 @@ class PowerSupplySysfsTest {
         assertNull(reading.voltageMv)
         assertNull(reading.temperatureC)
     }
+
+    @Test
+    fun estimatesFullCapacityFromChargeCounter() {
+        // 2.500.000 µAh sisa pada 50% -> kapasitas penuh 5000 mAh.
+        assertEquals(5000, estimateFullCapacityMah(2_500_000, 50))
+        assertEquals(5000, estimateFullCapacityMah(5_000_000, 100))
+        assertNull(estimateFullCapacityMah(0, 50))
+        assertNull(estimateFullCapacityMah(2_500_000, 0))
+        assertNull(estimateFullCapacityMah(-1, 50))
+    }
 }

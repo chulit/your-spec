@@ -45,3 +45,14 @@ fun parsePowerSupplySysfs(readFile: (String) -> String?): PowerSupplyReading {
         temperatureC = temperatureC,
     )
 }
+
+/**
+ * Kapasitas penuh terukur dari BATTERY_PROPERTY_CHARGE_COUNTER (µAh sisa)
+ * dibagi fraksi level. Null bila counter/level tidak masuk akal.
+ */
+fun estimateFullCapacityMah(chargeCounterUah: Int, levelPercent: Int): Int? {
+    if (chargeCounterUah <= 0 || levelPercent !in 1..100) return null
+    val fullUah = chargeCounterUah * 100.0 / levelPercent
+    val mah = (fullUah / 1000.0).toInt()
+    return mah.takeIf { it in 500..30_000 }
+}

@@ -60,6 +60,27 @@ class SqliteBatterySampleStore(context: Context) : BatterySampleStore {
     /** Baca sinkron untuk widget (tanpa Flow). */
     fun querySinceSync(sinceMs: Long): List<BatterySample> = querySince(sinceMs)
 
+    /** Tulis sinkron untuk worker berkala (sampling histori latar). */
+    fun insertSync(sample: BatterySample) {
+        val values = ContentValues().apply {
+            put("timestamp_ms", sample.timestampMs)
+            put("level_percent", sample.levelPercent)
+            put("temperature_c", sample.temperatureC)
+            put("current_ua", sample.currentUa)
+        }
+        helper.writableDatabase.insert("battery_sample", null, values)
+        revision.value += 1
+    }
+
+    fun deleteOlderThanSync(cutoffMs: Long) {
+        helper.writableDatabase.delete(
+            "battery_sample",
+            "timestamp_ms < ?",
+            arrayOf(cutoffMs.toString()),
+        )
+        revision.value += 1
+    }
+
     private fun querySince(sinceMs: Long): List<BatterySample> {
         val result = mutableListOf<BatterySample>()
         helper.readableDatabase.query(

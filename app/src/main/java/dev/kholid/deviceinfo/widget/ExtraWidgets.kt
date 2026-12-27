@@ -18,6 +18,14 @@ import java.util.Locale
 
 /** Widget baterai: model, estimasi/status, persen raksasa. */
 class BatteryWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        WidgetSync.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        WidgetSync.cancelIfNone(context)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val battery = readBattery(context)
         val estimate = if (battery.status == BatteryManager.BATTERY_STATUS_DISCHARGING &&
@@ -51,6 +59,14 @@ class BatteryWidgetProvider : AppWidgetProvider() {
 
 /** Widget bar storage memanjang, resizable horizontal. */
 class StorageBarWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        WidgetSync.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        WidgetSync.cancelIfNone(context)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val fraction = readStorageFraction(context)
         ids.forEach { id ->
@@ -74,6 +90,14 @@ class StorageBarWidgetProvider : AppWidgetProvider() {
 
 /** Widget histori baterai: grafik garis Bitmap dari sampel tersimpan. */
 class BatteryHistoryWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        WidgetSync.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        WidgetSync.cancelIfNone(context)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val samples = runCatching {
             SqliteBatterySampleStore(context)

@@ -101,6 +101,17 @@
                 android:resource="@xml/battery_history_widget_info" />
         </receiver>
 
+        <!-- ACTION_POWER_CONNECTED/DISCONNECTED termasuk pengecualian
+             larangan implicit broadcast; sah didaftarkan di manifest. -->
+        <receiver
+            android:name=".widget.WidgetPowerReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

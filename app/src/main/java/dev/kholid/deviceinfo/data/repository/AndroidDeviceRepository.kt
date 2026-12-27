@@ -75,6 +75,7 @@ import dev.kholid.deviceinfo.data.system.parseDumpsysServices
 import dev.kholid.deviceinfo.data.system.parseFrequencyKHz
 import dev.kholid.deviceinfo.data.system.parseLogcatLines
 import dev.kholid.deviceinfo.data.system.parsePerCoreCpuTimes
+import dev.kholid.deviceinfo.data.system.estimateFullCapacityMah
 import dev.kholid.deviceinfo.data.system.parsePowerSupplySysfs
 import dev.kholid.deviceinfo.data.system.parseProcCpuInfo
 import dev.kholid.deviceinfo.data.system.parseRelatedCpus
@@ -1425,6 +1426,26 @@ class AndroidDeviceRepository(
     }
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
+    /**
+     * Kapasitas desain dari PowerProfile (mAh) via reflection; sysfs
+     * charge_full_design ditolak SELinux di banyak device modern.
+     * Null bila reflection diblokir hidden-API — tampil "—", tidak dikarang.
+     */
+    private fun powerProfileCapacityMah(): Int? = runCatching {
+        val clazz = Class.forName("com.android.internal.os.PowerProfile")
+        val instance = clazz.getConstructor(Context::class.java).newInstance(context)
+        val capacity = clazz.getMethod("getBatteryCapacity").invoke(instance) as? Double
+        capacity?.toInt()?.takeIf { it in 500..30_000 }
+    }.getOrNull()
+
+    /** Kapasitas terukur dari charge counter dibagi fraksi level. */
+    private fun measuredCapacityMah(bm: BatteryManager?, levelPercent: Int?): Int? {
+        if (bm == null || levelPercent == null) return null
+        val counter = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+        if (counter == Int.MIN_VALUE) return null
+        return estimateFullCapacityMah(counter, levelPercent)
+    }
+
     private fun batterySnapshot(): BatteryDetail {
         val intent = runCatching {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -1484,8 +1505,10 @@ class AndroidDeviceRepository(
             status = statusLabel.toMetric(),
             health = healthLabel.toMetric(),
             technology = tech.toMetric(),
-            designCapacityMah = sysfs.designCapacityMah?.let { Metric.available(it) } ?: Metric.missing(),
-            measuredCapacityMah = sysfs.measuredCapacityMah?.let { Metric.available(it) } ?: Metric.missing(),
+            designCapacityMah = (sysfs.designCapacityMah ?: powerProfileCapacityMah())
+                ?.let { Metric.available(it) } ?: Metric.missing(),
+            measuredCapacityMah = (sysfs.measuredCapacityMah ?: measuredCapacityMah(bm, level.value))
+                ?.let { Metric.available(it) } ?: Metric.missing(),
             cycleCount = cycleCount?.let { Metric.available(it) } ?: Metric.missing(),
         )
     }
