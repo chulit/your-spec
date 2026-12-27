@@ -35,10 +35,13 @@ class DashboardViewModelTest {
     }
 
     @Test
-    fun `starts in loading and then shows identity with live metrics`() = runTest(dispatcher) {
+    fun `starts with skeleton content and then shows identity with live metrics`() = runTest(dispatcher) {
         val viewModel = DashboardViewModel(FakeDeviceRepository())
 
-        assertEquals(DashboardUiState.Loading, viewModel.uiState.value)
+        // Tanpa layar loading: state awal kerangka Content bernilai "—".
+        val initial = viewModel.uiState.value
+        assertTrue(initial is DashboardUiState.Content)
+        assertEquals(null, (initial as DashboardUiState.Content).live.cpuLoad.value)
 
         viewModel.start()
         advanceUntilIdle()
