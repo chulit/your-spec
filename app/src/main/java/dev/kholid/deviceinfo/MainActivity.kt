@@ -19,7 +19,9 @@ class MainActivity : ComponentActivity() {
         // Membuka app menyegarkan widget; ensureScheduled juga memasang
         // jadwal periodik untuk widget yang sudah terpasang sebelum update.
         WidgetSync.updateAll(this)
-        WidgetSync.ensureScheduled(this)
+        // Jadwal berkala juga menyampling histori baterai, jadi dipasang
+        // walau belum ada widget terpasang.
+        WidgetSync.schedule(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

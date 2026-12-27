@@ -11,6 +11,10 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import dev.kholid.deviceinfo.data.local.SqliteBatterySampleStore
+import dev.kholid.deviceinfo.domain.model.BatterySample
+import dev.kholid.deviceinfo.domain.model.BatteryTimeRange
+import android.os.BatteryManager
 import java.util.concurrent.TimeUnit
 
 /**
@@ -83,11 +87,32 @@ class WidgetUpdateWorker(
     params: WorkerParameters,
 ) : Worker(context, params) {
     override fun doWork(): Result {
-        if (!WidgetSync.hasAnyWidget(applicationContext)) {
-            WidgetSync.cancelIfNone(applicationContext)
-            return Result.success()
+        // Sampling histori baterai berkala supaya grafik 24H/7D terisi
+        // walau app tertutup (sebelumnya hanya saat layar baterai terbuka).
+        runCatching {
+            val battery = readBattery(applicationContext)
+            val level = battery.levelPercent
+            val temp = battery.temperatureC
+            if (level != null && temp != null) {
+                val bm = applicationContext.getSystemService(BatteryManager::class.java)
+                val current = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+                    ?.takeIf { it != Int.MIN_VALUE } ?: 0
+                val now = System.currentTimeMillis()
+                val store = SqliteBatterySampleStore(applicationContext)
+                store.insertSync(
+                    BatterySample(
+                        timestampMs = now,
+                        levelPercent = level,
+                        temperatureC = temp,
+                        currentUa = current,
+                    ),
+                )
+                store.deleteOlderThanSync(now - BatteryTimeRange.SEVEN_DAYS.durationMs)
+            }
         }
-        WidgetSync.updateAll(applicationContext)
+        if (WidgetSync.hasAnyWidget(applicationContext)) {
+            WidgetSync.updateAll(applicationContext)
+        }
         return Result.success()
     }
 }
